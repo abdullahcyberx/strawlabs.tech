@@ -7,6 +7,7 @@ on:
       - 'wrangler.edge.jsonc'
       - '.github/workflows/strawlabs-edge-check.yml'
       - 'apps/api/prisma/schema.prisma'
+      - 'apps/web/src/**'
 permissions:
   contents: read
 jobs:
@@ -68,4 +69,30 @@ jobs:
         with:
           name: strawlabs-stage2b-registration-sql
           path: deploy/edge/stage2b-registration.sql
+          retention-days: 7
+      - name: Validate admin, content and participant SQL together
+        run: |
+          { echo 'BEGIN;'; for migration in deploy/edge/stage3-admin.sql deploy/edge/stage4-content.sql deploy/edge/stage6-participant.sql; do sed '/^BEGIN;$/d; /^COMMIT;$/d; /^NOTIFY pgrst/d' "$migration"; done; echo "NOTIFY pgrst,'reload schema';"; echo 'COMMIT;'; } > output/INSTALL_ADMIN_CONTENT_PARTICIPANT.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f output/INSTALL_ADMIN_CONTENT_PARTICIPANT.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f deploy/edge/ci-admin-content-test.sql
+          bash deploy/edge/ci-practice-concurrency.sh
+      - name: Build original frontend with migrated controls
+        run: npm run build:shared && npm run build:web
+      - uses: actions/upload-artifact@v4
+        with:
+          name: strawlabs-admin-content-sql
+          path: output/INSTALL_ADMIN_CONTENT_PARTICIPANT.sql
+          retention-days: 7
+      - name: Collect dependency audit for release review
+        run: |
+          set +e
+          npm audit --omit=dev --json > output/dependency-audit.json
+          status=$?
+          echo "$status" > output/dependency-audit-exit.txt
+          echo "Dependency audit exit code: $status. Review before production."
+          exit 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: strawlabs-production-dependency-audit
+          path: output/dependency-audit*
           retention-days: 7

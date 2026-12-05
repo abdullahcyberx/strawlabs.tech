@@ -18,6 +18,9 @@ interface AdminChallengeRow {
   points: number;
   hasFlag: boolean;
   flagType: string | null;
+  description: string;
+  connectionInfo: string | null;
+  scoringMode: string;
 }
 
 interface CategoryItem {
@@ -43,12 +46,15 @@ export function ChallengeManagePage() {
   const [difficulty, setDifficulty] = useState<(typeof Difficulties)[number]>('EASY');
   const [points, setPoints] = useState(100);
   const [maxAttempts, setMaxAttempts] = useState(0);
-  const [isVisible, setIsVisible] = useState(false);
+  const [scoringMode, setScoringMode] = useState<'STATIC' | 'DYNAMIC'>('STATIC');
+  const [minPoints, setMinPoints] = useState(50);
+  const [decayRate, setDecayRate] = useState(20);
+  const [firstBloodBonus, setFirstBloodBonus] = useState(0);
+  const [openEditor, setOpenEditor] = useState<string | null>(null);
   const [categoryId, setCategoryId] = useState('');
   const [tagsText, setTagsText] = useState('');
   const [flagType, setFlagType] = useState<(typeof FlagTypes)[number]>('STATIC_EXACT');
   const [flagValue, setFlagValue] = useState('');
-  const [dynamicPattern, setDynamicPattern] = useState('STRAW{{{TOKEN}}}');
   const [busy, setBusy] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
@@ -111,14 +117,17 @@ export function ChallengeManagePage() {
         points: Number(points),
         initialPoints: Number(points),
         maxAttempts: Number(maxAttempts),
-        isVisible,
+        isVisible: false,
+        scoringMode,
+        minPoints: scoringMode === 'DYNAMIC' ? Number(minPoints) : Math.min(50, Number(points)),
+        decayRate: Number(decayRate),
+        firstBloodBonus: Number(firstBloodBonus),
         categoryIds: categoryId ? [categoryId] : [],
         tags: tagsText.split(',').map((t) => t.trim()).filter(Boolean),
         flagConfig: flagValue.trim()
           ? {
               flagType,
               flagValue,
-              dynamicPattern: flagType === 'DYNAMIC_HMAC_PATTERN' ? dynamicPattern : undefined,
             }
           : undefined,
       };
@@ -133,7 +142,7 @@ export function ChallengeManagePage() {
       setTagsText('');
       setFlagValue('');
       setMaxAttempts(0);
-      setIsVisible(false);
+      setFirstBloodBonus(0);
       setNotice('Challenge created in DRAFT state with server-side flag protection.');
       await loadAll();
     } catch (err) {
@@ -335,14 +344,13 @@ export function ChallengeManagePage() {
                 onChange={(e) => setTagsText(e.target.value)}
               />
 
-              <label className="dl-label" style={{ display: 'flex', gap: '10px', alignItems: 'center', marginTop: '8px' }}>
-                <input
-                  type="checkbox"
-                  checked={isVisible}
-                  onChange={(e) => setIsVisible(e.target.checked)}
-                />
-                VISIBLE TO PARTICIPANTS WHEN PUBLISHED (UNCHECK = HIDDEN, ADMIN-ONLY)
-              </label>
+              <div className="dl-grid dl-grid-2">
+                <div className="dl-field"><label htmlFor="edge-scoring" className="dl-label">SCORING MODE</label>
+                <select id="edge-scoring" className="dl-input" value={scoringMode} onChange={e => setScoringMode(e.target.value as typeof scoringMode)}><option value="STATIC">STATIC</option><option value="DYNAMIC">DYNAMIC</option></select></div>
+                <Input label="FIRST BLOOD BONUS" type="number" min={0} max={10000} value={firstBloodBonus} onChange={e=>setFirstBloodBonus(Number(e.target.value))}/>
+              </div>
+              {scoringMode==='DYNAMIC' && <div className="dl-grid dl-grid-2"><Input label="MINIMUM POINTS" type="number" min={0} max={points} value={minPoints} onChange={e=>setMinPoints(Number(e.target.value))}/><Input label="DECAY RATE" type="number" min={1} max={100000} value={decayRate} onChange={e=>setDecayRate(Number(e.target.value))}/></div>}
+              <p className="dl-label">NEW CHALLENGES ARE PRIVATE DRAFTS UNTIL PUBLISHED.</p>
 
               <div className="dl-field">
                 <label htmlFor="flag-type" className="dl-label">
@@ -354,7 +362,7 @@ export function ChallengeManagePage() {
                   value={flagType}
                   onChange={(e) => setFlagType(e.target.value as typeof flagType)}
                 >
-                  {FlagTypes.map((ft) => (
+                  {FlagTypes.filter(ft=>ft==='STATIC_EXACT'||ft==='STATIC_CASE_INSENSITIVE').map((ft) => (
                     <option key={ft} value={ft}>
                       {ft}
                     </option>
@@ -363,21 +371,13 @@ export function ChallengeManagePage() {
               </div>
 
               <Input
-                label={flagType === 'DYNAMIC_HMAC_PATTERN' ? 'HMAC SEED VALUE' : 'EXPECTED FLAG'}
-                type="text"
+                label="EXPECTED FLAG"
+                type="password"
                 value={flagValue}
                 onChange={(e) => setFlagValue(e.target.value)}
                 autoComplete="off"
                 error={fieldErrors.flagConfig || fieldErrors.flagValue}
               />
-
-              {flagType === 'DYNAMIC_HMAC_PATTERN' && (
-                <Input
-                  label="DYNAMIC PATTERN"
-                  value={dynamicPattern}
-                  onChange={(e) => setDynamicPattern(e.target.value)}
-                />
-              )}
 
               <Button type="submit" disabled={busy} style={{ width: '100%' }}>
                 {busy ? 'SAVING...' : 'CREATE CHALLENGE (DRAFT)'}
@@ -420,7 +420,7 @@ export function ChallengeManagePage() {
                       <Button
                         type="button"
                         variant="ghost"
-                        disabled={busy}
+                        disabled={busy || r.status !== 'PUBLISHED'}
                         onClick={() => void handleToggleVisibility(r)}
                       >
                         {r.isVisible ? 'HIDE FROM PARTICIPANTS' : 'SHOW TO PARTICIPANTS'}
@@ -471,6 +471,7 @@ export function ChallengeManagePage() {
                         <span>CHALLENGE FILE</span>
                         <input
                           type="file"
+                          accept=".txt,.log,.csv,.json,.pcap,.pcapng,.png,.jpg,.jpeg,.bin,.dat,.hex,.pdf"
                           onChange={(e) => {
                             const file = e.target.files?.[0] ?? null;
                             if (file) {
@@ -478,11 +479,13 @@ export function ChallengeManagePage() {
                               e.currentTarget.value = '';
                             }
                           }}
-                          disabled={busy}
+                          disabled={busy || !['DRAFT','TESTING'].includes(r.status)}
                         />
                       </label>
-                      <span className="dl-label">Upload a file players can download for this challenge.</span>
+                      <span className="dl-label">Private download, maximum 2 MiB. Archives and executables are unavailable in this release.</span>
                     </div>
+                    <Button type="button" variant="ghost" style={{marginTop:'12px'}} onClick={()=>setOpenEditor(openEditor===r.id?null:r.id)}>{openEditor===r.id?'CLOSE DETAILS':'MANAGE DETAILS AND HINTS'}</Button>
+                    {openEditor===r.id && <ChallengeEditor key={r.id} row={r} refresh={loadAll} />}
                   </Card>
                 ))}
               </div>
@@ -492,4 +495,40 @@ export function ChallengeManagePage() {
       </div>
     </section>
   );
+}
+
+interface EdgeHint { id:string; title:string; content:string; costPoints:number; sortOrder:number; requiresPreviousHint:boolean; isAvailable:boolean }
+function ChallengeEditor({row,refresh}:{row:AdminChallengeRow;refresh:()=>Promise<void>}) {
+  const {user}=useAuth(); const [title,setTitle]=useState(row.title);const [description,setDescription]=useState(row.description);const [connectionInfo,setConnectionInfo]=useState(row.connectionInfo??'');
+  const [flag,setFlag]=useState('');const [flagMode,setFlagMode]=useState('STATIC_EXACT');const [hints,setHints]=useState<EdgeHint[]>([]);const [hint,setHint]=useState({id:'',title:'',content:'',costPoints:0,requiresPreviousHint:false,isAvailable:true});const [error,setError]=useState('');const [notice,setNotice]=useState('');const [busy,setBusy]=useState(false);
+  const editable=['DRAFT','TESTING'].includes(row.status);const mayEdit=Boolean(user?.permissions.includes('challenge:edit'));const mayFlag=Boolean(user?.permissions.includes('challenge:flag:configure'));
+  const loadHints=useCallback(async()=>{const r=await apiFetch<{hints:EdgeHint[]}>(`/api/v1/admin/challenges/${row.id}/hints`);setHints(r.hints);},[row.id]);
+  useEffect(()=>{if(mayEdit)void loadHints().catch(e=>setError(e instanceof Error?e.message:'Unable to load hints'));},[mayEdit,loadHints]);
+  async function act(fn:()=>Promise<unknown>,msg:string, reload=true){setBusy(true);setError('');setNotice('');try{await fn();setNotice(msg);if(reload)await refresh();}catch(e){setError(e instanceof Error?e.message:'Action failed');}finally{setBusy(false);}}
+  if(!mayEdit)return <StatusBanner kind="error" message="Challenge edit permission required."/>;
+  return <div style={{borderTop:'1px solid var(--border-hairline)',marginTop:'12px',paddingTop:'12px'}}>
+    {error&&<StatusBanner kind="error" message={error}/>} {notice&&<StatusBanner kind="success" message={notice}/>}
+    <form onSubmit={e=>{e.preventDefault();void act(()=>apiFetch(`/api/v1/challenges/${row.id}`,{method:'PATCH',body:JSON.stringify({title,description,connectionInfo:connectionInfo||null})}),'Details updated.');}}>
+      <Input label="EDIT TITLE" id={`title-${row.id}`} value={title} onChange={e=>setTitle(e.target.value)} required/>
+      <label className="dl-label" htmlFor={`desc-${row.id}`}>EDIT DESCRIPTION</label><textarea id={`desc-${row.id}`} className="dl-input" rows={3} value={description} onChange={e=>setDescription(e.target.value)} required/>
+      <Input label="EDIT CONNECTION" id={`conn-${row.id}`} value={connectionInfo} onChange={e=>setConnectionInfo(e.target.value)}/>
+      <Button type="submit" disabled={busy}>SAVE DETAILS</Button>
+    </form>
+    {editable&&mayFlag&&<form style={{marginTop:'14px'}} onSubmit={e=>{e.preventDefault();void act(async()=>{await apiFetch(`/api/v1/challenges/${row.id}/flag`,{method:'POST',body:JSON.stringify({flagType:flagMode,flagValue:flag})});setFlag('');},'Flag configured.');}}>
+      <label className="dl-label" htmlFor={`flag-mode-${row.id}`}>FLAG TYPE</label><select id={`flag-mode-${row.id}`} className="dl-input" value={flagMode} onChange={e=>setFlagMode(e.target.value)}><option>STATIC_EXACT</option><option>STATIC_CASE_INSENSITIVE</option></select>
+      <Input label="NEW FLAG (WRITE ONLY)" id={`flag-${row.id}`} type="password" value={flag} onChange={e=>setFlag(e.target.value)} autoComplete="off" required/><Button type="submit" disabled={busy}>SAVE FLAG</Button>
+    </form>}
+    <h3 className="dl-feature-title" style={{marginTop:'20px'}}>HINTS</h3>
+    {hints.map(h=><div key={h.id} style={{padding:'8px 0'}}><strong>{h.sortOrder}. {h.title} ({h.costPoints} PTS)</strong><p style={{whiteSpace:'pre-wrap'}}>{h.content}</p>{editable&&<><Button type="button" variant="ghost" disabled={busy} onClick={()=>setHint({id:h.id,title:h.title,content:h.content,costPoints:h.costPoints,requiresPreviousHint:h.requiresPreviousHint,isAvailable:h.isAvailable})}>EDIT HINT</Button>{' '}<Button type="button" variant="ghost" disabled={busy} onClick={()=>{if(window.confirm('Delete this unused hint?'))void act(async()=>{await apiFetch(`/api/v1/challenges/${row.id}/hints/${h.id}`,{method:'DELETE'});await loadHints();},'Hint deleted.',false);}}>DELETE HINT</Button></>}</div>)}
+    {editable&&row.scoringMode==='STATIC'&&<form onSubmit={e=>{e.preventDefault();const {id,...data}=hint;void act(async()=>{await apiFetch(`/api/v1/challenges/${row.id}/hints${id?'/'+id:''}`,{method:id?'PATCH':'POST',body:JSON.stringify(data)});setHint({id:'',title:'',content:'',costPoints:0,requiresPreviousHint:false,isAvailable:true});await loadHints();},'Hint saved.',false);}}>
+      <Input label="HINT TITLE" id={`hint-title-${row.id}`} value={hint.title} onChange={e=>setHint({...hint,title:e.target.value})} required/>
+      <label className="dl-label" htmlFor={`hint-content-${row.id}`}>HINT CONTENT</label><textarea id={`hint-content-${row.id}`} className="dl-input" value={hint.content} onChange={e=>setHint({...hint,content:e.target.value})} required/>
+      <Input label="HINT POINT COST" id={`hint-cost-${row.id}`} type="number" min={0} max={row.points} value={hint.costPoints} onChange={e=>setHint({...hint,costPoints:Number(e.target.value)})}/>
+      <label className="dl-label"><input type="checkbox" checked={hint.requiresPreviousHint} onChange={e=>setHint({...hint,requiresPreviousHint:e.target.checked})}/> REQUIRE PREVIOUS HINT</label><br/>
+      <label className="dl-label"><input type="checkbox" checked={hint.isAvailable} onChange={e=>setHint({...hint,isAvailable:e.target.checked})}/> AVAILABLE</label><br/>
+      <Button type="submit" disabled={busy}>{hint.id?'UPDATE HINT':'ADD HINT'}</Button>
+    </form>}
+    {!editable&&<p className="dl-label">Hints and flag configuration are locked after publishing.</p>}
+    {editable&&<Button type="button" variant="ghost" style={{marginTop:'16px'}} disabled={busy} onClick={()=>{if(window.confirm('Delete this challenge? Challenges with history cannot be deleted.'))void act(()=>apiFetch(`/api/v1/challenges/${row.id}`,{method:'DELETE'}),'Challenge deleted.');}}>DELETE UNUSED CHALLENGE</Button>}
+  </div>;
 }

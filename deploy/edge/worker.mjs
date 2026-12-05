@@ -52,11 +52,15 @@ async function rpc(env,name,args={}){
 }
 function cookie(req){const matches=(req.headers.get('Cookie')||'').split(';').map(x=>x.trim()).filter(x=>x.startsWith(COOKIE+'=')); if(matches.length!==1)return null; const v=matches[0].slice(COOKIE.length+1);return validToken(v)?v:null;}
 async function session(req,env){const raw=cookie(req); if(!raw)fail(401,'UNAUTHORIZED','Valid authenticated session required');const s=await rpc(env,'session_get',{p_hash:await hash(raw)});if(!s)fail(401,'UNAUTHORIZED','Valid authenticated session required');return s;}
-async function body(req){
-  if(!/^application\/json(?:\s*;|$)/i.test(req.headers.get('Content-Type')||''))fail(415,'INVALID_CONTENT_TYPE','Expected JSON');
+async function readBounded(req,maxBytes){
+  const declared=req.headers.get('Content-Length');if(declared&&(!/^\d+$/.test(declared)||Number(declared)>maxBytes))fail(413,'BODY_TOO_LARGE','Request too large');
   const reader=req.body?.getReader();if(!reader)fail(400,'VALIDATION_ERROR','Missing body');let total=0;const chunks=[];
-  try{for(;;){const {done,value}=await reader.read();if(done)break;total+=value.byteLength;if(total>4096){await reader.cancel();fail(413,'BODY_TOO_LARGE','Request too large');}chunks.push(value);}}finally{reader.releaseLock();}
-  const bytes=new Uint8Array(total);let offset=0;for(const c of chunks){bytes.set(c,offset);offset+=c.byteLength;}
+  try{for(;;){const {done,value}=await reader.read();if(done)break;total+=value.byteLength;if(total>maxBytes){await reader.cancel();fail(413,'BODY_TOO_LARGE','Request too large');}chunks.push(value);}}finally{reader.releaseLock();}
+  const bytes=new Uint8Array(total);let offset=0;for(const c of chunks){bytes.set(c,offset);offset+=c.byteLength;}return bytes;
+}
+async function body(req,maxBytes=4096){
+  if(!/^application\/json(?:\s*;|$)/i.test(req.headers.get('Content-Type')||''))fail(415,'INVALID_CONTENT_TYPE','Expected JSON');
+  const bytes=await readBounded(req,maxBytes);
   try{const obj=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));if(!obj||Array.isArray(obj)||typeof obj!=='object')throw Error();return obj;}catch{fail(400,'VALIDATION_ERROR','Invalid JSON');}
 }
 function origin(req){if(req.headers.get('Origin')!==new URL(req.url).origin)fail(403,'CSRF_ORIGIN_MISMATCH','Origin validation failed');}
@@ -113,6 +117,110 @@ async function flagDigests(env,flag){
  const enc=new TextEncoder();const key=await crypto.subtle.importKey('raw',enc.encode(env.FLAG_HMAC_PEPPER),{name:'HMAC',hash:'SHA-256'},false,['sign']);
  const [exact,folded]=await Promise.all([flag,flag.toLowerCase()].map(v=>crypto.subtle.sign('HMAC',key,enc.encode(v))));return [hex(exact),hex(folded)];
 }
+// Stage 3: fixed-route RPC dispatch. Database functions independently enforce role, ownership and CSRF.
+async function adminCall(req,env,name,op,id='',data={}){
+  const raw=cookie(req);if(!raw)fail(401,'UNAUTHORIZED','Login required.');
+  const write=!['GET','HEAD'].includes(req.method);let csrf=null;
+  if(write){origin(req);csrf=req.headers.get('X-CSRF-Token');if(!validToken(csrf))fail(403,'CSRF_INVALID','Invalid CSRF token.');}
+  const args={p_hash:await hash(raw)};
+  if(name==='admin_challenge'||name==='admin_users'||name==='notifications_access'||name==='admin_settings'||name==='edge_admin_hint'||name==='edge_participant_hint'||name==='edge_attachment_access'||name==='edge_announcements')Object.assign(args,{p_csrf:csrf,p_op:op,p_id:id,p_data:data});
+  if(name==='admin_audit_list')args.p_data=data;
+  return rpcResult(await rpc(env,name,args));
+}
+async function checkedAdminBody(req,env,flagMode=false){
+  // Reject unauthenticated and cross-site requests before parsing or hashing flags.
+  origin(req);const s=await session(req,env);if(!secureEq(req.headers.get('X-CSRF-Token'),s.csrfToken))fail(403,'CSRF_INVALID','Invalid CSRF token.');
+  const b=await body(req,32768);if(flagMode){
+    const f=b.flagConfig??(Object.hasOwn(b,'flagValue')?{flagType:b.flagType,flagValue:b.flagValue}:null);
+    if(Object.hasOwn(b,'digest')||Object.hasOwn(b,'flagDigest')||(!f&&Object.hasOwn(b,'flagType')))fail(400,'VALIDATION_ERROR','Raw flag configuration required.');
+    if(f!==null){if(!s.user.permissions.includes('challenge:flag:configure'))fail(403,'FORBIDDEN','Flag configuration permission required.');
+      if(!f||!['STATIC_EXACT','STATIC_CASE_INSENSITIVE'].includes(f.flagType)||typeof f.flagValue!=='string'||!f.flagValue.trim()||f.flagValue.trim().length>256)fail(400,'VALIDATION_ERROR','Only static flags of up to 256 characters are supported.');
+      const [exact,folded]=await flagDigests(env,f.flagValue.trim());
+      delete b.flagConfig;delete b.flagValue;delete b.dynamicPattern;b.flagType=f.flagType;b.digest=f.flagType==='STATIC_EXACT'?exact:folded;
+    }
+  }
+  return b;
+}
+async function adminRoutes(req,env,url){
+  const p=url.pathname,m=req.method;
+  if(p==='/api/v1/admin/settings'&&m==='GET')return adminCall(req,env,'admin_settings','get');
+  if(p==='/api/v1/admin/settings/reset'&&m==='POST')return adminCall(req,env,'admin_settings','reset');
+  if(p==='/api/v1/admin/settings'&&m==='PATCH'){
+    const b=await checkedAdminBody(req,env);if(Object.hasOwn(b,'registrationCodeHash'))fail(400,'VALIDATION_ERROR','Invalid registration code field.');
+    if(Object.hasOwn(b,'registrationCode')){const code=b.registrationCode;if(code!==null&&(typeof code!=='string'||code.trim().length<8||code.trim().length>64))fail(400,'VALIDATION_ERROR','Registration code must be 8 to 64 characters.');b.registrationCodeHash=code===null?null:await hash(code.trim());delete b.registrationCode;}
+    return adminCall(req,env,'admin_settings','edit','',b);
+  }
+  if(m==='GET'&&p==='/api/v1/admin/overview')return adminCall(req,env,'admin_overview','get');
+  if(m==='GET'&&p==='/api/v1/admin/audit-logs')return adminCall(req,env,'admin_audit_list','list','',{page:intParam(url,'page',1,10000),limit:intParam(url,'limit',25,50),...Object.fromEntries(['actor','category','action','entityType','entityId','startDate','endDate'].map(k=>[k,param(url,k,120)]))});
+  if(m==='GET'&&p==='/api/v1/admin/challenges')return adminCall(req,env,'admin_challenge','list');
+  let match=p.match(/^\/api\/v1\/admin\/challenges\/([a-zA-Z0-9_-]{1,64})$/);
+  if(m==='GET'&&match)return adminCall(req,env,'admin_challenge','get',match[1]);
+  if(m==='POST'&&p==='/api/v1/challenges')return adminCall(req,env,'admin_challenge','create','',await checkedAdminBody(req,env,true));
+  match=p.match(/^\/api\/v1\/challenges\/([a-zA-Z0-9_-]{1,64})(?:\/(transition|flag))?$/);
+  if(match){
+    const op=(!match[2]&&m==='PATCH')?'edit':(!match[2]&&m==='DELETE')?'delete':(match[2]==='transition'&&m==='POST')?'transition':(match[2]==='flag'&&['POST','PUT'].includes(m))?'flag':null;
+    if(op)return adminCall(req,env,'admin_challenge',op,match[1],op==='delete'?{}:await checkedAdminBody(req,env,op==='flag'));
+  }
+  if(m==='GET'&&p==='/api/v1/admin/users')return adminCall(req,env,'admin_users','list','',{page:intParam(url,'page',1,10000),limit:intParam(url,'limit',20,50),search:param(url,'search',120),status:param(url,'status',20),role:param(url,'role',32)});
+  match=p.match(/^\/api\/v1\/admin\/users\/([a-zA-Z0-9_-]{1,64})(?:\/(roles|suspend|ban|restore)(?:\/([A-Z_]{1,32}))?)?$/);
+  if(match){const [,id,action,role]=match;
+    if(m==='GET'&&!action)return adminCall(req,env,'admin_users','get',id);
+    if(m==='POST'&&!role&&action)return adminCall(req,env,'admin_users',action==='roles'?'assign':action,id,await checkedAdminBody(req,env));
+    if(m==='DELETE'&&action==='roles'&&role)return adminCall(req,env,'admin_users','revoke',id,{roleName:role});
+  }
+  return null;
+}
+
+const ATTACHMENT_MAX=2097152;
+const BUCKET='strawlabs-attachments';
+const safeName=s=>typeof s==='string'&&/^[A-Za-z0-9][A-Za-z0-9._ -]{0,119}$/.test(s)&&!s.includes('..')&&/\.(txt|log|csv|json|pcap|pcapng|png|jpg|jpeg|bin|dat|hex|pdf)$/i.test(s);
+const safeStorageKey=s=>typeof s==='string'&&/^v1\/c[a-f0-9]{24}$/.test(s);
+async function attachmentUpload(req,env,challengeId){
+  origin(req);const ss=await session(req,env);const csrf=req.headers.get('X-CSRF-Token');if(!secureEq(csrf,ss.csrfToken))fail(403,'CSRF_INVALID','Invalid CSRF token.');if(!ss.user.permissions.includes('challenge:edit'))fail(403,'FORBIDDEN','Challenge edit permission required.');
+  const contentType=req.headers.get('Content-Type')||'';if(contentType.length>250||!/^multipart\/form-data;\s*boundary=/i.test(contentType))fail(415,'INVALID_CONTENT_TYPE','Expected a multipart file upload.');
+  const bytes=await readBounded(req,ATTACHMENT_MAX+16384);let form;try{form=await new Response(bytes,{headers:{'Content-Type':contentType}}).formData();}catch{fail(400,'VALIDATION_ERROR','Invalid multipart upload.');}
+  const parts=[...form.entries()];if(parts.length!==1||parts[0][0]!=='file'||typeof parts[0][1]==='string')fail(400,'VALIDATION_ERROR','Exactly one file is required.');
+  const file=parts[0][1];if(!safeName(file.name)||file.size<1||file.size>ATTACHMENT_MAX)fail(400,'VALIDATION_ERROR','Use a supported file name and a file no larger than 2 MiB. Archives and executables are not enabled.');
+  const data=await file.arrayBuffer();const digest=hex(await crypto.subtle.digest('SHA-256',data));const args={p_hash:await hash(cookie(req)),p_csrf:csrf,p_id:challengeId};
+  const reservation=await rpc(env,'edge_attachment_access',{...args,p_op:'prepare',p_data:{originalName:file.name,sizeBytes:file.size,sha256:digest}});if(reservation?.error)return rpcResult(reservation);
+  if(!safeStorageKey(reservation?.storageKey)||!/^c[a-f0-9]{24}$/.test(reservation?.attachmentId)||reservation.storageKey!=='v1/'+reservation.attachmentId)fail(503,'STORAGE_UNAVAILABLE','Invalid upload reservation.');
+  const response=await supabaseFetch(config(env)+'/storage/v1/object/'+BUCKET+'/'+reservation.storageKey,{method:'POST',headers:{apikey:env.SUPABASE_SECRET_KEY,'Content-Type':'application/octet-stream','x-upsert':'false','Cache-Control':'no-store'},body:data});
+  if(!response.ok)fail(503,'STORAGE_UNAVAILABLE','Storage upload failed. Verify the private bucket exists.');
+  // No deletion on ambiguous commit errors: a committed attachment must never lose its object.
+  return rpcResult(await rpc(env,'edge_attachment_access',{...args,p_op:'commit',p_data:{attachmentId:reservation.attachmentId}}));
+}
+async function attachmentDownload(req,env,id){
+  const raw=cookie(req);if(!raw)fail(401,'UNAUTHORIZED','Login required.');
+  const result=await rpc(env,'edge_attachment_access',{p_hash:await hash(raw),p_csrf:null,p_id:id,p_op:'download',p_data:{}});if(result?.error)return rpcResult(result);
+  if(!safeStorageKey(result?.storageKey)||!safeName(result.originalName)||!Number.isInteger(result.sizeBytes)||result.sizeBytes<1||result.sizeBytes>ATTACHMENT_MAX)fail(503,'STORAGE_UNAVAILABLE','Invalid attachment metadata.');
+  const response=await supabaseFetch(config(env)+'/storage/v1/object/authenticated/'+BUCKET+'/'+result.storageKey,{method:'GET',headers:{apikey:env.SUPABASE_SECRET_KEY}});
+  if(!response.ok||!response.body)fail(503,'STORAGE_UNAVAILABLE','Attachment is unavailable.');
+  const len=response.headers.get('Content-Length');if(len!==null&&Number(len)!==result.sizeBytes)fail(503,'STORAGE_UNAVAILABLE','Attachment size mismatch.');
+  return new Response(response.body,{headers:{'Content-Type':'application/octet-stream','Content-Disposition':`attachment; filename="${result.originalName}"`,'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':'sandbox','Referrer-Policy':'no-referrer'}});
+}
+async function contentRoutes(req,env,url){
+  const p=url.pathname,m=req.method;
+  let v=p.match(/^\/api\/v1\/attachments\/([a-zA-Z0-9_-]{1,64})\/download$/);if(v&&m==='GET')return attachmentDownload(req,env,v[1]);
+  v=p.match(/^\/api\/v1\/challenges\/([a-zA-Z0-9_-]{1,64})\/attachments$/);if(v&&m==='POST')return attachmentUpload(req,env,v[1]);
+  v=p.match(/^\/api\/v1\/admin\/challenges\/([a-zA-Z0-9_-]{1,64})\/hints$/);if(v&&m==='GET')return adminCall(req,env,'edge_admin_hint','list',v[1]);
+  v=p.match(/^\/api\/v1\/challenges\/([a-zA-Z0-9_-]{1,64})\/hints(?:\/([a-zA-Z0-9_-]{1,64})(?:\/(unlock))?)?$/);
+  if(v){if(m==='POST'&&v[3]==='unlock')return adminCall(req,env,'edge_participant_hint','unlock',v[1],{hintId:v[2]});if(m==='POST'&&!v[2])return adminCall(req,env,'edge_admin_hint','create',v[1],await checkedAdminBody(req,env));if(m==='PATCH'&&v[2]&&!v[3])return adminCall(req,env,'edge_admin_hint','edit',v[1],{...await checkedAdminBody(req,env),hintId:v[2]});if(m==='DELETE'&&v[2]&&!v[3])return adminCall(req,env,'edge_admin_hint','delete',v[1],{hintId:v[2]});}
+  return null;
+}
+
+async function participantRoutes(req,env,url){
+ const p=url.pathname,m=req.method;
+ if(p==='/api/v1/notifications'&&m==='GET'){const unread=param(url,'unreadOnly',5,'false');if(!['true','false'].includes(unread))fail(400,'VALIDATION_ERROR','Invalid notification filter.');return adminCall(req,env,'notifications_access','list','',{unreadOnly:unread==='true',page:intParam(url,'page',1,10000),limit:intParam(url,'limit',25,50)});}
+ if(p==='/api/v1/notifications/read-all'&&m==='POST')return adminCall(req,env,'notifications_access','read-all');
+ let match=p.match(/^\/api\/v1\/notifications\/([a-zA-Z0-9_-]{1,64})\/read$/);if(match&&m==='PATCH')return adminCall(req,env,'notifications_access','read',match[1]);
+ match=p.match(/^\/api\/v1\/users\/([a-zA-Z0-9_]{1,32})\/achievements$/);if(match&&m==='GET')return rpcResult(await rpc(env,'edge_profile',{p_hash:await sessionHash(req),p_username:match[1]}));
+ if(p==='/api/v1/users/me/privacy'&&m==='PATCH'){const b=await checkedAdminBody(req,env);if(typeof b.showAchievementsOnProfile!=='boolean')fail(400,'VALIDATION_ERROR','Boolean setting required.');return rpcResult(await rpc(env,'edge_privacy',{p_hash:await sessionHash(req),p_csrf:req.headers.get('X-CSRF-Token'),p_show:b.showAchievementsOnProfile}));}
+ if(p==='/api/v1/announcements'&&m==='GET')return rpcResult(await rpc(env,'edge_announcements',{p_hash:null,p_csrf:null,p_op:'list',p_id:'',p_data:{}}));
+ if(p==='/api/v1/admin/announcements'&&m==='POST')return adminCall(req,env,'edge_announcements','create','',await checkedAdminBody(req,env));
+ match=p.match(/^\/api\/v1\/announcements\/([a-zA-Z0-9_-]{1,64})$/);if(match&&m==='PATCH')return adminCall(req,env,'edge_announcements','edit',match[1],await checkedAdminBody(req,env));if(match&&m==='DELETE')return adminCall(req,env,'edge_announcements','delete',match[1]);
+ return null;
+}
+
 async function handle(req,env){
   const url=new URL(req.url),p=url.pathname,m=req.method;
   if(p!=='/api'&&!p.startsWith('/api/'))return env.ASSETS.fetch(req);
@@ -133,6 +241,7 @@ async function handle(req,env){
   }
   if(m==='GET'&&p==='/api/v1/dashboard/summary'){const raw=cookie(req);if(!raw)fail(401,'UNAUTHORIZED','Valid authenticated session required');const d=await rpc(env,'dashboard',{p_hash:await hash(raw)});if(!d)fail(401,'UNAUTHORIZED','Dashboard unavailable');return json(d);}
   if(m==='GET'&&p==='/api/v1/admin/ping'){const s=await session(req,env);if(!s.user.permissions.includes('audit:logs:read'))fail(403,'FORBIDDEN','Insufficient permissions');return json({authorized:true,userId:s.user.id,roles:s.user.roles});}
+  if(m==='GET'&&p==='/api/v1/health/admin-content')return rpcResult(await rpc(env,'admin_content_status'));
   if(m==='GET'&&p==='/api/v1/health/practice')return rpcResult(await rpc(env,'practice_status'));
   if(m==='GET'&&p==='/api/v1/categories')return rpcResult(await rpc(env,'practice_categories'));
   if(m==='GET'&&p==='/api/v1/challenges'){
@@ -143,12 +252,14 @@ async function handle(req,env){
   }
   const detail=p.match(/^\/api\/v1\/challenges\/([a-zA-Z0-9_-]{1,64})(?:\/(attachments|hints|submit))?$/);
   if(detail&&m==='GET'&&detail[2]!=='submit'){
-    const d=await rpc(env,'practice_detail',{p_hash:await sessionHash(req),p_slug:detail[1]});
-    if(d?.error||!d?.challenge)return rpcResult(d);
-    if(!detail[2])return json(d);
-    // Eligibility view excludes every challenge with attachments or hints.
-    if(detail[2]==='attachments')return json({attachments:[]});
-    return json({challengeBasePoints:d.challenge.points,totalPenaltiesApplied:0,effectivePointsCurrent:d.challenge.points,hints:[]});
+    if(detail[2]){
+      if(!cookie(req))fail(401,'UNAUTHORIZED','Login required.');
+      const d=await rpc(env,'practice_detail',{p_hash:await sessionHash(req),p_slug:detail[1]});if(d?.error)return rpcResult(d);
+      if(detail[2]==='attachments'&&d?.challenge?.attachmentCount===0)return json({attachments:[]});
+      if(detail[2]==='hints'&&d?.challenge?.hintCount===0)return json({challengeBasePoints:d.challenge.points,totalPenaltiesApplied:0,effectivePointsCurrent:d.challenge.points,allowNegativeScore:false,hints:[]});
+      return adminCall(req,env,detail[2]==='attachments'?'edge_attachment_access':'edge_participant_hint','list',detail[1]);
+    }
+    return rpcResult(await rpc(env,'practice_detail',{p_hash:await sessionHash(req),p_slug:detail[1]}));
   }
   if(detail&&m==='POST'&&detail[2]==='submit'){
     origin(req);const raw=cookie(req);if(!raw)fail(401,'UNAUTHORIZED','Login required.');const csrf=req.headers.get('X-CSRF-Token');if(!validToken(csrf))fail(403,'CSRF_INVALID','Invalid CSRF token.');
@@ -159,6 +270,9 @@ async function handle(req,env){
     if(param(url,'type',12,'INDIVIDUAL')!=='INDIVIDUAL')fail(503,'STAGING_NOT_MIGRATED','Team scoring is not migrated yet.');
     return rpcResult(await rpc(env,'practice_board',{p_hash:await sessionHash(req),p_page:intParam(url,'page',1,10000),p_limit:intParam(url,'limit',25,100)}));
   }
+  const participant=await participantRoutes(req,env,url);if(participant)return participant;
+  const content=await contentRoutes(req,env,url);if(content)return content;
+  const managed=await adminRoutes(req,env,url);if(managed)return managed;
   // Unmigrated routes are deliberately unavailable, not fake successful responses.
   fail(503,'STAGING_NOT_MIGRATED','This feature is not available in the staging migration yet.');
 }

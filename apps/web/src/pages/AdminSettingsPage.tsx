@@ -206,7 +206,7 @@ export function AdminSettingsPage() {
                   label="FLAG RATE LIMIT (PER MIN)"
                   type="number"
                   min={1}
-                  max={120}
+                  max={60}
                   value={form.flagSubmissionMaxAttemptsPerMin}
                   onChange={(e) =>
                     setForm({ ...form, flagSubmissionMaxAttemptsPerMin: Number(e.target.value) })
@@ -283,11 +283,12 @@ export function AdminSettingsPage() {
                     }}
                   >
                     <span className="dl-label" style={{ color: 'var(--color-white)' }}>
-                      {toggle.label}
+                      {toggle.label}{['requireEmailVerificationForLogin', 'teamCreationEnabled', 'contactFormEnabled'].includes(toggle.key) ? ' (NOT AVAILABLE IN STAGING)' : ''}
                     </span>
                     <input
                       type="checkbox"
                       checked={Boolean((form as any)[toggle.key])}
+                      disabled={['requireEmailVerificationForLogin', 'teamCreationEnabled', 'contactFormEnabled'].includes(toggle.key)}
                       onChange={(e) => setForm({ ...form, [toggle.key]: e.target.checked })}
                     />
                   </label>
@@ -323,7 +324,7 @@ export function AdminSettingsPage() {
                   </Button>
                 </div>
                 <p style={{ margin: 0, fontSize: '0.72rem', color: 'var(--color-muted)', fontFamily: 'var(--font-jp)' }}>
-                  When set and in the past, public scoreboards freeze at this time. Staff with admin/analytics access still see live standings.
+                  When set and in the past, public scoreboards freeze at this time. This applies to the staging scoreboard.
                 </p>
               </div>
 

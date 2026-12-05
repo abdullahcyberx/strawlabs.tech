@@ -1,3 +1,4 @@
+import { GlobalAnnouncements } from '../components/GlobalAnnouncements';
 import { useEffect, useState } from 'react';
 import { Card } from '../components/ui/Card';
 import { EmptyState } from '../components/ui/EmptyState';
@@ -71,6 +72,7 @@ export function DashboardPage() {
         </div>
 
         {error && <StatusBanner kind="error" message={error} />}
+        <GlobalAnnouncements />
 
         {/* Real DB Metrics */}
         <div className="dl-grid dl-grid-4" style={{ marginBottom: '40px' }}>

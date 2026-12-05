@@ -1,3 +1,4 @@
+import { GlobalAnnouncements } from '../components/GlobalAnnouncements';
 import { useCallback, useEffect, useState } from 'react';
 import { Button, LinkButton } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
@@ -120,9 +121,7 @@ export function AdminDashboardPage() {
           </div>
 
           <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-            <LinkButton to="/admin/competitions" variant="ghost">
-              MANAGE COMPETITIONS
-            </LinkButton>
+            <span className="dl-label">COMPETITIONS — MIGRATION PENDING</span>
             <LinkButton to="/admin/challenges" variant="ghost">
               MANAGE CHALLENGES
             </LinkButton>
@@ -136,6 +135,7 @@ export function AdminDashboardPage() {
         </div>
 
         {error && <StatusBanner kind="error" message={error} />}
+        {user?.permissions.includes('announcement:publish') && <GlobalAnnouncements manage />}
 
         {loading && !data ? (
           <div className="dl-label">QUERYING DATABASE TELEMETRY...</div>

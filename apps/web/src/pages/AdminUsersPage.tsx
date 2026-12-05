@@ -50,7 +50,7 @@ interface AdminUserDetail {
 export function AdminUsersPage() {
   const { user } = useAuth();
   const canManageUsers = Boolean(user?.permissions.includes('user:manage'));
-  const canAssignRoles = Boolean(user?.permissions.includes('admin:roles:assign'));
+  const canAssignRoles = Boolean(user?.permissions.includes('admin:roles:assign') && user?.roles.includes('SUPER_ADMIN'));
 
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
@@ -61,7 +61,6 @@ export function AdminUsersPage() {
   const [users, setUsers] = useState<AdminUserRow[]>([]);
   const [selectedUser, setSelectedUser] = useState<AdminUserDetail | null>(null);
   const [reason, setReason] = useState('');
-  const [suspendUntil, setSuspendUntil] = useState('');
   const [roleToAssign, setRoleToAssign] = useState<(typeof RoleNames)[number]>('CHALLENGE_AUTHOR');
   const [pendingAction, setPendingAction] = useState<'SUSPEND' | 'BAN' | 'RESTORE' | null>(null);
 
@@ -123,7 +122,7 @@ export function AdminUsersPage() {
           method: 'POST',
           body: JSON.stringify({
             reason,
-            expiresAt: suspendUntil ? new Date(suspendUntil).toISOString() : null,
+            expiresAt: null,
           }),
         });
       } else if (pendingAction === 'BAN') {
@@ -139,7 +138,6 @@ export function AdminUsersPage() {
       }
       setNotice(`Account action ${pendingAction} applied to @${selectedUser.username}.`);
       setReason('');
-      setSuspendUntil('');
       setPendingAction(null);
       await Promise.all([loadUsers(), inspectUser(selectedUser.id)]);
     } catch (err) {
@@ -398,7 +396,7 @@ export function AdminUsersPage() {
                           value={roleToAssign}
                           onChange={(e) => setRoleToAssign(e.target.value as typeof roleToAssign)}
                         >
-                          {RoleNames.map((r) => (
+                          {RoleNames.filter(r=>r!=='SUPER_ADMIN'&&r!=='PARTICIPANT').map((r) => (
                             <option key={r} value={r}>
                               {r}
                             </option>
@@ -446,14 +444,7 @@ export function AdminUsersPage() {
                         onChange={(e) => setReason(e.target.value)}
                         required
                       />
-                      {pendingAction === 'SUSPEND' && (
-                        <Input
-                          label="OPTIONAL EXPIRATION (LOCAL DATE/TIME)"
-                          type="datetime-local"
-                          value={suspendUntil}
-                          onChange={(e) => setSuspendUntil(e.target.value)}
-                        />
-                      )}
+                      {pendingAction === 'SUSPEND' && <p className="dl-label">SUSPENSION CONTINUES UNTIL AN ADMIN RESTORES THE ACCOUNT.</p>}
                       <div style={{ display: 'flex', gap: '8px' }}>
                         <Button
                           type="button"
