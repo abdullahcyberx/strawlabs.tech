@@ -18,3 +18,17 @@ test('mismatched Supabase identity is refused',async()=>{await mocked(async url=
 test('participant cannot access admin and missing CSRF cannot log out',async()=>{const headers={Cookie:'__Host-strawlabs_edge='+'b'.repeat(64),Origin:origin};await mocked(async url=>{assert.ok(url.endsWith('/session_get'));return Response.json(sessionData);},async()=>{assert.equal((await worker.fetch(request('/api/v1/admin/ping',{headers}),env)).status,403);assert.equal((await worker.fetch(request('/api/v1/auth/logout',{method:'POST',headers}),env)).status,403);});});
 test('valid logout revokes server-side session and clears cookie',async()=>{let revoked=false;await mocked(async url=>{if(url.endsWith('/session_get'))return Response.json(sessionData);assert.ok(url.endsWith('/session_revoke'));revoked=true;return Response.json(true);},async()=>{const r=await worker.fetch(request('/api/v1/auth/logout',{method:'POST',headers:{Cookie:'__Host-strawlabs_edge='+'b'.repeat(64),Origin:origin,'X-CSRF-Token':'a'.repeat(64)}}),env);assert.equal(r.status,200);assert.match(r.headers.get('Set-Cookie'),/Max-Age=0/);});assert.equal(revoked,true);});
 test('upstream errors do not disclose secrets or SQL details',async()=>{await mocked(async()=>new Response('secret and SQL',{status:500}),async()=>{const r=await worker.fetch(request('/api/v1/health'),env);assert.equal(r.status,503);assert.equal((await r.text()).includes('secret and SQL'),false);});});
+
+test('health configuration diagnostic distinguishes missing and invalid without disclosing values',async()=>{
+  await mocked(()=>{throw Error('unexpected network');},async()=>{
+    const r=await worker.fetch(request('/api/v1/health'),{SUPABASE_URL:'invalid-private-url',SUPABASE_SECRET_KEY:'wrong-secret-value',ASSETS:env.ASSETS});
+    assert.equal(r.status,503);const text=await r.text();const result=JSON.parse(text);
+    assert.deepEqual(result.error.configuration,{SUPABASE_URL:'INVALID_FORMAT',SUPABASE_SECRET_KEY:'INVALID_FORMAT',SUPABASE_PUBLISHABLE_KEY:'MISSING'});
+    assert.equal(result.error.diagnosticVersion,1);assert.equal(text.includes('wrong-secret-value'),false);assert.equal(text.includes('invalid-private-url'),false);
+  });
+});
+test('valid configuration still reaches health RPC',async()=>{
+  await mocked(async url=>{assert.equal(url,'https://test.supabase.co/rest/v1/rpc/health');return Response.json({status:'ok'});},async()=>{
+    const r=await worker.fetch(request('/api/v1/health'),env);assert.equal(r.status,200);assert.equal((await r.json()).status,'ok');
+  });
+});

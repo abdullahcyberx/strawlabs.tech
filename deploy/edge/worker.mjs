@@ -10,8 +10,24 @@ function json(data,status=200,headers={}) {
 }
 class HttpError extends Error { constructor(status,code,message){super(message);this.status=status;this.code=code;} }
 const fail = (status,code,message) => {throw new HttpError(status,code,message);};
+// Report only names and validation states; never include credential values.
+function configIssues(env){
+  const rules={
+    SUPABASE_URL:/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/,
+    SUPABASE_SECRET_KEY:/^sb_secret_[A-Za-z0-9_-]+$/,
+    SUPABASE_PUBLISHABLE_KEY:/^sb_publishable_[A-Za-z0-9_-]+$/
+  };
+  const issues={};
+  for(const [name,rule] of Object.entries(rules)){
+    const value=env[name];
+    if(value===undefined||value===null||value==='')issues[name]='MISSING';
+    else if(typeof value!=='string'||!rule.test(value))issues[name]='INVALID_FORMAT';
+    else if(value!==value.trim())issues[name]='INVALID_FORMAT';
+  }
+  return issues;
+}
 function config(env){
-  if(!/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/.test(env.SUPABASE_URL||'') || !/^sb_secret_[A-Za-z0-9_-]+$/.test(env.SUPABASE_SECRET_KEY||'') || !/^sb_publishable_[A-Za-z0-9_-]+$/.test(env.SUPABASE_PUBLISHABLE_KEY||'')) fail(503,'NOT_CONFIGURED','Staging backend is not configured.');
+  if(Object.keys(configIssues(env)).length)fail(503,'NOT_CONFIGURED','Staging backend is not configured.');
   return env.SUPABASE_URL.replace(/\/$/,'');
 }
 async function rpc(env,name,args={}){
@@ -53,6 +69,8 @@ async function handle(req,env){
   const url=new URL(req.url),p=url.pathname,m=req.method;
   if(p!=='/api'&&!p.startsWith('/api/'))return env.ASSETS.fetch(req);
   if(m==='GET'&&p==='/api/v1/health'){
+    const issues=configIssues(env);
+    if(Object.keys(issues).length)return json({error:{code:'NOT_CONFIGURED',message:'Staging backend is not configured.',configuration:issues,diagnosticVersion:1}},503);
     const h=await rpc(env,'health');if(h?.status!=='ok')fail(503,'DATABASE_UNAVAILABLE','Database not initialized');return json({status:'ok',service:'strawlabs-edge-staging',stage:1});
   }
   if(m==='GET'&&p==='/api/v1/settings/public')return json(await rpc(env,'public_settings'));
