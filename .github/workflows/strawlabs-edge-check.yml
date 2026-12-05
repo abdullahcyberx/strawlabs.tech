@@ -51,3 +51,12 @@ jobs:
           name: strawlabs-edge-initialization-sql
           path: output/INSTALL_EMPTY_SUPABASE.sql
           retention-days: 7
+      - name: Validate additive practice migration and scoring in disposable PostgreSQL
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f deploy/edge/stage2-practice.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f deploy/edge/ci-practice-test.sql
+      - uses: actions/upload-artifact@v4
+        with:
+          name: strawlabs-stage2-practice-sql
+          path: deploy/edge/stage2-practice.sql
+          retention-days: 7

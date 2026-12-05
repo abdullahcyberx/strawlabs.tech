@@ -80,6 +80,16 @@ async function login(req,env){
   if(!s)fail(401,'UNAUTHORIZED','Invalid credentials');
   return json(s,200,{'Set-Cookie':`${COOKIE}=${raw}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=${TTL}`});
 }
+// Stage 2A: only explicitly enrolled standalone practice challenges.
+async function sessionHash(req){const raw=cookie(req);return raw?hash(raw):null;}
+function rpcResult(data){if(!data||typeof data!=='object')fail(503,'DATABASE_UNAVAILABLE','Database operation unavailable.');if(data.error){const status=data.httpStatus;if(![400,401,403,404,409,429,503].includes(status))fail(503,'DATABASE_UNAVAILABLE','Database operation unavailable.');return json({error:data.error},status);}return json(data);}
+function param(url,key,max,def=''){const v=url.searchParams.get(key)??def;if(v.length>max)fail(400,'VALIDATION_ERROR','Invalid query parameter');return v;}
+function intParam(url,key,def,max){const v=param(url,key,6,String(def));if(!/^\d+$/.test(v)||Number(v)<1||Number(v)>max)fail(400,'VALIDATION_ERROR','Invalid pagination');return Number(v);}
+async function flagDigests(env,flag){
+ if(typeof env.FLAG_HMAC_PEPPER!=='string'||!(/^[a-f0-9]{64}$/i.test(env.FLAG_HMAC_PEPPER)))fail(503,'FLAG_KEY_NOT_CONFIGURED','Flag verification is not configured.');
+ const enc=new TextEncoder();const key=await crypto.subtle.importKey('raw',enc.encode(env.FLAG_HMAC_PEPPER),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+ const [exact,folded]=await Promise.all([flag,flag.toLowerCase()].map(v=>crypto.subtle.sign('HMAC',key,enc.encode(v))));return [hex(exact),hex(folded)];
+}
 async function handle(req,env){
   const url=new URL(req.url),p=url.pathname,m=req.method;
   if(p!=='/api'&&!p.startsWith('/api/'))return env.ASSETS.fetch(req);
@@ -99,6 +109,32 @@ async function handle(req,env){
   }
   if(m==='GET'&&p==='/api/v1/dashboard/summary'){const raw=cookie(req);if(!raw)fail(401,'UNAUTHORIZED','Valid authenticated session required');const d=await rpc(env,'dashboard',{p_hash:await hash(raw)});if(!d)fail(401,'UNAUTHORIZED','Dashboard unavailable');return json(d);}
   if(m==='GET'&&p==='/api/v1/admin/ping'){const s=await session(req,env);if(!s.user.permissions.includes('audit:logs:read'))fail(403,'FORBIDDEN','Insufficient permissions');return json({authorized:true,userId:s.user.id,roles:s.user.roles});}
+  if(m==='GET'&&p==='/api/v1/health/practice')return rpcResult(await rpc(env,'practice_status'));
+  if(m==='GET'&&p==='/api/v1/categories')return rpcResult(await rpc(env,'practice_categories'));
+  if(m==='GET'&&p==='/api/v1/challenges'){
+    if(url.searchParams.get('competitionSlug'))fail(503,'STAGING_NOT_MIGRATED','Competition challenges are not migrated yet.');
+    const sort=param(url,'sort',16,'newest'),difficulty=param(url,'difficulty',16),hide=param(url,'hideSolved',5,'false');
+    if(!['newest','points_asc','points_desc','title'].includes(sort)||!['','BEGINNER','EASY','MEDIUM','HARD','EXPERT'].includes(difficulty)||!['true','false'].includes(hide))fail(400,'VALIDATION_ERROR','Invalid challenge filter');
+    return rpcResult(await rpc(env,'practice_list',{p_hash:await sessionHash(req),p_search:param(url,'search',80).trim(),p_category:param(url,'category',64),p_difficulty:difficulty,p_tag:param(url,'tag',32),p_sort:sort,p_hide:hide==='true',p_page:intParam(url,'page',1,10000),p_limit:intParam(url,'limit',20,50)}));
+  }
+  const detail=p.match(/^\/api\/v1\/challenges\/([a-zA-Z0-9_-]{1,64})(?:\/(attachments|hints|submit))?$/);
+  if(detail&&m==='GET'&&detail[2]!=='submit'){
+    const d=await rpc(env,'practice_detail',{p_hash:await sessionHash(req),p_slug:detail[1]});
+    if(d?.error||!d?.challenge)return rpcResult(d);
+    if(!detail[2])return json(d);
+    // Eligibility view excludes every challenge with attachments or hints.
+    if(detail[2]==='attachments')return json({attachments:[]});
+    return json({challengeBasePoints:d.challenge.points,totalPenaltiesApplied:0,effectivePointsCurrent:d.challenge.points,hints:[]});
+  }
+  if(detail&&m==='POST'&&detail[2]==='submit'){
+    origin(req);const raw=cookie(req);if(!raw)fail(401,'UNAUTHORIZED','Login required.');const csrf=req.headers.get('X-CSRF-Token');if(!validToken(csrf))fail(403,'CSRF_INVALID','Invalid CSRF token.');
+    const b=await body(req);const flag=typeof b.flag==='string'?b.flag.trim():'';if(!flag||flag.length>256)fail(400,'VALIDATION_ERROR','Invalid flag.');
+    const [exact,folded]=await flagDigests(env,flag);return rpcResult(await rpc(env,'practice_submit',{p_hash:await hash(raw),p_csrf:csrf,p_target:detail[1],p_exact:exact,p_folded:folded}));
+  }
+  if(m==='GET'&&p==='/api/v1/leaderboards/global'){
+    if(param(url,'type',12,'INDIVIDUAL')!=='INDIVIDUAL')fail(503,'STAGING_NOT_MIGRATED','Team scoring is not migrated yet.');
+    return rpcResult(await rpc(env,'practice_board',{p_hash:await sessionHash(req),p_page:intParam(url,'page',1,10000),p_limit:intParam(url,'limit',25,100)}));
+  }
   // Unmigrated routes are deliberately unavailable, not fake successful responses.
   fail(503,'STAGING_NOT_MIGRATED','This feature is not available in the staging migration yet.');
 }

@@ -1,0 +1,12 @@
+import {readFileSync,writeFileSync} from 'node:fs';
+import {createHmac} from 'node:crypto';
+import {homedir} from 'node:os';
+import {join} from 'node:path';
+const secrets=readFileSync(join(homedir(),'strawlabs-secrets.txt'),'utf8');
+const values=secrets.split(/\r?\n/).filter(l=>l.startsWith('FLAG_HMAC_PEPPER='));
+if(values.length!==1)throw Error('Expected one FLAG_HMAC_PEPPER in saved secrets file');
+const pepper=values[0].split('=')[1].trim();if(!/^[a-f0-9]{64}$/i.test(pepper))throw Error('Invalid saved pepper');
+const digest=createHmac('sha256',pepper).update('STRAW{edge_stage2_test}').digest('hex');
+const out=join(homedir(),'strawlabs-practice-demo.sql');
+writeFileSync(out,`-- Known demonstration flag, staging only. Do not use in a real event.\nBEGIN;\nDO $$ DECLARE cid text:=strawlabs_private.new_id(); BEGIN\n IF EXISTS(SELECT 1 FROM public."Challenge" WHERE slug='edge-stage2-test') THEN RAISE EXCEPTION 'Demo already exists; no changes made'; END IF;\n INSERT INTO public."Challenge"(id,slug,title,description,difficulty,"challengeType",status,"isVisible","scoringMode",points,"initialPoints","minPoints","firstBloodBonus","maxAttempts","updatedAt") VALUES(cid,'edge-stage2-test','Stage 2 Connection Test','Submit the staging test flag: STRAW{edge_stage2_test}. This is not a real competition challenge.','BEGINNER','JEOPARDY_TEXT','PUBLISHED',true,'STATIC',100,100,50,10,5,timezone('UTC',now()));\n INSERT INTO public."FlagConfiguration"(id,"challengeId","flagType","flagDigest","updatedAt") VALUES(strawlabs_private.new_id(),cid,'STATIC_EXACT','${digest}',timezone('UTC',now()));\n INSERT INTO strawlabs_private.practice_enabled VALUES(cid);\n INSERT INTO public."ChallengeCategory"("challengeId","categoryId") SELECT cid,id FROM public."Category" WHERE slug='miscellaneous';\nEND $$;\nCOMMIT;\n`,{flag:'wx'});
+console.log('Created '+out+' (staging demo SQL; does not contain the secret pepper).');
