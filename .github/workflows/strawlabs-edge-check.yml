@@ -60,3 +60,12 @@ jobs:
           name: strawlabs-stage2-practice-sql
           path: deploy/edge/stage2-practice.sql
           retention-days: 7
+      - name: Validate direct participant registration migration
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f deploy/edge/stage2b-registration.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f deploy/edge/ci-registration-test.sql
+      - uses: actions/upload-artifact@v4
+        with:
+          name: strawlabs-stage2b-registration-sql
+          path: deploy/edge/stage2b-registration.sql
+          retention-days: 7

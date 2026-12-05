@@ -80,6 +80,29 @@ async function login(req,env){
   if(!s)fail(401,'UNAUTHORIZED','Invalid credentials');
   return json(s,200,{'Set-Cookie':`${COOKIE}=${raw}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=${TTL}`});
 }
+// Stage 2B: server-managed registration, intentionally no email ownership verification.
+async function register(req,env){
+  origin(req);const b=await body(req);
+  const username=b.username,displayName=typeof b.displayName==='string'?b.displayName.trim():'',email=typeof b.email==='string'?b.email.trim().toLowerCase():'',password=b.password;
+  const country=b.country===undefined?null:typeof b.country==='string'?b.country.trim().toUpperCase():'';
+  const code=b.registrationCode===undefined?'':typeof b.registrationCode==='string'?b.registrationCode.trim():null;
+  if(typeof username!=='string'||!(/^[a-zA-Z0-9_]{3,24}$/).test(username)||displayName.length<2||displayName.length>48||email.length>254||!(/^[^\s@]+@[^\s@]+\.[^\s@]+$/).test(email)||typeof password!=='string'||password.length<12||new TextEncoder().encode(password).length>72||country!==null&&!(/^[A-Z]{2}$/).test(country)||code===null||code.length>64)fail(400,'VALIDATION_ERROR','Invalid registration details. Password must be 12 characters or more and at most 72 UTF-8 bytes.');
+  const ip=req.headers.get('CF-Connecting-IP');if(!ip||ip.length>64)fail(400,'INVALID_CLIENT','Invalid client address');
+  const id=crypto.randomUUID();
+  const ready=await rpc(env,'registration_prepare',{p_auth_id:id,p_ip:await hash('register:'+ip),p_username:username,p_display:displayName,p_email:email,p_country:country,p_code_hash:await hash(code)});
+  if(ready?.error)return rpcResult(ready);
+  if(ready?.ready!==true)fail(503,'REGISTRATION_UNAVAILABLE','Registration temporarily unavailable.');
+  // Never accept roles, IDs, metadata or confirmation flags from the browser.
+  const res=await supabaseFetch(config(env)+'/auth/v1/admin/users',{method:'POST',headers:{apikey:env.SUPABASE_SECRET_KEY,'Content-Type':'application/json'},body:JSON.stringify({id,email,password,email_confirm:true})});
+  if(res.status===429)fail(429,'RATE_LIMITED','Too many registration attempts. Try again later.');
+  if(res.status===409||res.status===422||res.status===400){const e=await upstreamJson(res);if(['email_exists','user_already_exists'].includes(e?.error_code||e?.code))fail(409,'ACCOUNT_EXISTS','Username or email is already registered.');if(['weak_password','validation_failed'].includes(e?.error_code||e?.code))fail(400,'VALIDATION_ERROR','Email or password did not meet the authentication requirements.');}
+  if(!res.ok)fail(503,'REGISTRATION_UNAVAILABLE','Registration temporarily unavailable.');
+  const a=await upstreamJson(res);
+  if(a.id!==id||!a.email_confirmed_at)fail(503,'REGISTRATION_UNAVAILABLE','Registration could not be confirmed.');
+  const target=await rpc(env,'login_target',{p_identifier:email});
+  if(target?.authId!==id)fail(503,'REGISTRATION_UNAVAILABLE','Registration could not be confirmed.');
+  return json({registered:true},201);
+}
 // Stage 2A: only explicitly enrolled standalone practice challenges.
 async function sessionHash(req){const raw=cookie(req);return raw?hash(raw):null;}
 function rpcResult(data){if(!data||typeof data!=='object')fail(503,'DATABASE_UNAVAILABLE','Database operation unavailable.');if(data.error){const status=data.httpStatus;if(![400,401,403,404,409,429,503].includes(status))fail(503,'DATABASE_UNAVAILABLE','Database operation unavailable.');return json({error:data.error},status);}return json(data);}
@@ -101,6 +124,7 @@ async function handle(req,env){
   if(m==='GET'&&p==='/api/v1/settings/public')return json(await rpc(env,'public_settings'));
   if(m==='GET'&&p==='/api/v1/public/overview')return json(await rpc(env,'public_overview'));
   if(m==='GET'&&/^\/api\/v1\/pages\/[a-z0-9-]{2,64}$/.test(p)){const page=await rpc(env,'public_page',{p_slug:p.split('/').pop()});if(!page)fail(404,'NOT_FOUND','Page not found');return json(page);}
+  if(m==='POST'&&p==='/api/v1/auth/register')return register(req,env);
   if(m==='POST'&&p==='/api/v1/auth/login')return login(req,env);
   if(m==='GET'&&p==='/api/v1/auth/me')return json(await session(req,env));
   if(m==='POST'&&p==='/api/v1/auth/logout'){
