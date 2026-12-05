@@ -32,3 +32,20 @@ test('valid configuration still reaches health RPC',async()=>{
     const r=await worker.fetch(request('/api/v1/health'),env);assert.equal(r.status,200);assert.equal((await r.json()).status,'ok');
   });
 });
+
+
+test('health uses server User-Agent and compatible manual redirect mode',async()=>{
+  await mocked(async(url,init)=>{assert.equal(init.redirect,'manual');assert.equal(init.headers['User-Agent'],'StrawLabs-Backend/1.0');assert.equal(init.headers.apikey,env.SUPABASE_SECRET_KEY);return Response.json({status:'ok'});},async()=>assert.equal((await worker.fetch(request('/api/v1/health'),env)).status,200));
+});
+test('redirects with credentials are blocked and never followed',async()=>{
+  let calls=0;await mocked(async(url,init)=>{calls++;assert.equal(init.redirect,'manual');return new Response(null,{status:302,headers:{Location:'https://untrusted.example/'}});},async()=>{const r=await worker.fetch(request('/api/v1/health'),env);assert.equal(r.status,503);assert.equal((await r.json()).error.code,'UPSTREAM_REDIRECT_BLOCKED');});assert.equal(calls,1);
+});
+test('network exceptions are safely classified without leaking details',async()=>{
+  await mocked(async()=>{throw new Error('secret transport details');},async()=>{const r=await worker.fetch(request('/api/v1/health'),env);assert.equal(r.status,503);const t=await r.text();assert.equal(JSON.parse(t).error.code,'UPSTREAM_CONNECTION_FAILED');assert.equal(t.includes('secret transport details'),false);});
+});
+test('invalid upstream JSON is safely classified',async()=>{
+  await mocked(async()=>new Response('private upstream data'),async()=>{const r=await worker.fetch(request('/api/v1/health'),env);assert.equal(r.status,503);const t=await r.text();assert.equal(JSON.parse(t).error.code,'UPSTREAM_INVALID_RESPONSE');assert.equal(t.includes('private upstream data'),false);});
+});
+test('authentication exchange also blocks redirects with server User-Agent',async()=>{
+  let calls=0;await mocked(async(url,init)=>{calls++;assert.equal(init.redirect,'manual');assert.equal(init.headers['User-Agent'],'StrawLabs-Backend/1.0');if(url.endsWith('/login_limit'))return Response.json(true);if(url.endsWith('/login_target'))return Response.json({email:'test@example.invalid',authId:'uuid'});assert.ok(url.includes('/auth/v1/token'));return new Response(null,{status:307,headers:{Location:'https://untrusted.example/'}});},async()=>{const r=await worker.fetch(login(),env);assert.equal(r.status,503);assert.equal((await r.json()).error.code,'UPSTREAM_REDIRECT_BLOCKED');});assert.equal(calls,3);
+});

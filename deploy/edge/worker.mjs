@@ -30,10 +30,25 @@ function config(env){
   if(Object.keys(configIssues(env)).length)fail(503,'NOT_CONFIGURED','Staging backend is not configured.');
   return env.SUPABASE_URL.replace(/\/$/,'');
 }
+// Explicit manual redirect mode works on older Workers compatibility dates.
+// Do not follow redirects with privileged API keys or login credentials.
+async function supabaseFetch(url,init){
+  let res;
+  try{
+    res=await fetch(url,{...init,redirect:'manual',headers:{...init.headers,'User-Agent':'StrawLabs-Backend/1.0'}});
+  }catch{
+    fail(503,'UPSTREAM_CONNECTION_FAILED','Supabase connection unavailable.');
+  }
+  if(res.status>=300&&res.status<400)fail(503,'UPSTREAM_REDIRECT_BLOCKED','Unexpected upstream redirect blocked.');
+  return res;
+}
+async function upstreamJson(res){
+  try{return await res.json();}catch{fail(503,'UPSTREAM_INVALID_RESPONSE','Unexpected upstream response.');}
+}
 async function rpc(env,name,args={}){
-  const res=await fetch(config(env)+'/rest/v1/rpc/'+name,{method:'POST',redirect:'error',headers:{apikey:env.SUPABASE_SECRET_KEY,'Content-Profile':'strawlabs_edge','Accept-Profile':'strawlabs_edge','Content-Type':'application/json'},body:JSON.stringify(args)});
+  const res=await supabaseFetch(config(env)+'/rest/v1/rpc/'+name,{method:'POST',headers:{apikey:env.SUPABASE_SECRET_KEY,'Content-Profile':'strawlabs_edge','Accept-Profile':'strawlabs_edge','Content-Type':'application/json'},body:JSON.stringify(args)});
   if(!res.ok) fail(503,'DATABASE_UNAVAILABLE','Database operation unavailable.');
-  return res.json();
+  return upstreamJson(res);
 }
 function cookie(req){const matches=(req.headers.get('Cookie')||'').split(';').map(x=>x.trim()).filter(x=>x.startsWith(COOKIE+'=')); if(matches.length!==1)return null; const v=matches[0].slice(COOKIE.length+1);return validToken(v)?v:null;}
 async function session(req,env){const raw=cookie(req); if(!raw)fail(401,'UNAUTHORIZED','Valid authenticated session required');const s=await rpc(env,'session_get',{p_hash:await hash(raw)});if(!s)fail(401,'UNAUTHORIZED','Valid authenticated session required');return s;}
@@ -54,11 +69,11 @@ async function login(req,env){
   if(limit!==true)fail(429,'RATE_LIMITED','Too many login attempts. Try again later.');
   const target=await rpc(env,'login_target',{p_identifier:identifier});
   if(!target)fail(401,'UNAUTHORIZED','Invalid credentials');
-  const res=await fetch(config(env)+'/auth/v1/token?grant_type=password',{method:'POST',redirect:'error',headers:{apikey:env.SUPABASE_PUBLISHABLE_KEY,'Content-Type':'application/json'},body:JSON.stringify({email:target.email,password})});
+  const res=await supabaseFetch(config(env)+'/auth/v1/token?grant_type=password',{method:'POST',headers:{apikey:env.SUPABASE_PUBLISHABLE_KEY,'Content-Type':'application/json'},body:JSON.stringify({email:target.email,password})});
   if(res.status===429)fail(429,'RATE_LIMITED','Too many login attempts. Try again later.');
   if(res.status>=500)fail(503,'AUTH_UNAVAILABLE','Authentication temporarily unavailable.');
   if(!res.ok)fail(401,'UNAUTHORIZED','Invalid credentials');
-  const auth=await res.json();
+  const auth=await upstreamJson(res);
   if(auth.user?.id!==target.authId||!auth.user?.email_confirmed_at)fail(401,'UNAUTHORIZED','Invalid credentials');
   const raw=token(),csrf=token();
   const s=await rpc(env,'session_create',{p_auth_id:target.authId,p_hash:await hash(raw),p_csrf:csrf});
