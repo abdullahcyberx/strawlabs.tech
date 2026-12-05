@@ -28,6 +28,7 @@ const envSchema = z.object({
     .enum(['true', 'false'])
     .default('false')
     .transform((v) => v === 'true'),
+  ORIGIN_PROXY_SECRET: z.string().regex(/^[0-9a-fA-F]{64}$/).optional(),
   DATABASE_URL: z
     .string()
     .min(1)
@@ -66,6 +67,9 @@ function assertProductionSafe(env: Env): void {
   if (hasDevMarker(env.RUST_INTERNAL_TOKEN)) problems.push('RUST_INTERNAL_TOKEN uses a development/default value.');
   if (env.FLAG_ENCRYPTION_KEY.toLowerCase() === '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef') {
     problems.push('FLAG_ENCRYPTION_KEY uses the example development key.');
+  }
+  if (env.ORIGIN_PROXY_SECRET && env.HOST !== '127.0.0.1') {
+    problems.push('ORIGIN_PROXY_SECRET requires a loopback-only HOST=127.0.0.1.');
   }
   if (env.DATABASE_URL.startsWith('file:')) {
     problems.push('DATABASE_URL points to SQLite; use PostgreSQL for public production.');

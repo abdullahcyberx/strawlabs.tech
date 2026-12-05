@@ -1,10 +1,11 @@
 import Fastify from 'fastify';
+import { isIP } from 'node:net';
 import type { PrismaClient } from '@prisma/client';
 import { loadEnv, type Env } from './config/env.js';
 import { buildLoggerOptions } from './config/logger.js';
 import { createPrismaClient } from './config/prisma.js';
 import { createAuthMiddleware, SESSION_COOKIE_NAME } from './middleware/auth.js';
-import { sha256Hex } from './utils/crypto.js';
+import { constantTimeEqual, sha256Hex } from './utils/crypto.js';
 import { AuditService } from './modules/audit/audit.service.js';
 import { registerAuditRoutes } from './modules/audit/audit.routes.js';
 import { AuthService } from './modules/auth/auth.service.js';
@@ -71,8 +72,31 @@ export async function buildApp(options: BuildAppOptions = {}) {
 
   const app = Fastify({
     logger: buildLoggerOptions(env),
-    trustProxy: env.TRUST_PROXY,
+    trustProxy: env.ORIGIN_PROXY_SECRET
+      ? (address: string, hop: number) => hop === 0 && ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(address)
+      : env.TRUST_PROXY,
   });
+
+  // Optional Cloudflare Tunnel origin protection. Reject direct requests before
+  // rate limiting and authentication, then trust only the authenticated edge IP.
+  const originSecret = env.ORIGIN_PROXY_SECRET;
+  if (originSecret) {
+    app.addHook('onRequest', async (request, reply) => {
+      const secret = request.headers['x-strawlabs-origin-secret'];
+      const clientIp = request.headers['x-strawlabs-client-ip'];
+      if (typeof secret !== 'string' || !constantTimeEqual(originSecret, secret) ||
+          typeof clientIp !== 'string' || !isIP(clientIp)) {
+        return reply.code(403).header('Cache-Control', 'no-store').send({
+          error: { code: 'ORIGIN_FORBIDDEN', message: 'Direct origin access is not allowed.' },
+        });
+      }
+      request.raw.headers['x-forwarded-for'] = clientIp;
+      request.raw.headers['x-forwarded-proto'] = 'https';
+      request.raw.headers['x-forwarded-host'] = 'strawlabs.tech';
+      delete request.raw.headers['x-strawlabs-origin-secret'];
+      delete request.raw.headers['x-strawlabs-client-ip'];
+    });
+  }
 
   await registerSecurityPlugins(app, env, options.globalRateLimitMax ?? 120);
 

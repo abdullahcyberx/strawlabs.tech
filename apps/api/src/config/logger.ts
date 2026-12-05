@@ -3,6 +3,7 @@ import type { Env } from './env.js';
 
 export const REDACTED_LOG_PATHS = [
   'req.headers.authorization',
+  'req.headers["x-strawlabs-origin-secret"]',
   'req.headers.cookie',
   'req.headers["x-csrf-token"]',
   'res.headers["set-cookie"]',
