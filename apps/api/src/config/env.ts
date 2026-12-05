@@ -28,6 +28,10 @@ const envSchema = z.object({
     .enum(['true', 'false'])
     .default('false')
     .transform((v) => v === 'true'),
+  CLOUD_HOSTED_ORIGIN: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  SUPABASE_STORAGE_URL: z.string().url().optional(),
+  SUPABASE_STORAGE_SECRET_KEY: z.string().min(32).refine(v => v.startsWith('sb_secret_') || v.split('.').length === 3, 'Use a server-side secret key or legacy service_role JWT').optional(),
+  SUPABASE_STORAGE_BUCKET: z.string().regex(/^[a-z0-9][a-z0-9-]{0,62}$/).default('strawlabs-attachments'),
   ORIGIN_PROXY_SECRET: z.string().regex(/^[0-9a-fA-F]{64}$/).optional(),
   DATABASE_URL: z
     .string()
@@ -68,8 +72,14 @@ function assertProductionSafe(env: Env): void {
   if (env.FLAG_ENCRYPTION_KEY.toLowerCase() === '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef') {
     problems.push('FLAG_ENCRYPTION_KEY uses the example development key.');
   }
-  if (env.ORIGIN_PROXY_SECRET && env.HOST !== '127.0.0.1') {
+  if (env.ORIGIN_PROXY_SECRET && !env.CLOUD_HOSTED_ORIGIN && env.HOST !== '127.0.0.1') {
     problems.push('ORIGIN_PROXY_SECRET requires a loopback-only HOST=127.0.0.1.');
+  }
+  if (env.CLOUD_HOSTED_ORIGIN) {
+    if (!env.ORIGIN_PROXY_SECRET) problems.push('Cloud origin requires ORIGIN_PROXY_SECRET.');
+    if (!env.SUPABASE_STORAGE_URL || !env.SUPABASE_STORAGE_SECRET_KEY) problems.push('Cloud origin requires persistent private Supabase Storage.');
+    if (env.SUPABASE_STORAGE_URL && !/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/.test(env.SUPABASE_STORAGE_URL)) problems.push('Use the HTTPS Supabase project URL.');
+    if (env.MAX_ATTACHMENT_BYTES > 6 * 1024 * 1024) problems.push('Cloud pilot attachment limit is 6 MiB.');
   }
   if (env.DATABASE_URL.startsWith('file:')) {
     problems.push('DATABASE_URL points to SQLite; use PostgreSQL for public production.');

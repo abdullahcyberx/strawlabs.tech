@@ -73,7 +73,7 @@ export async function buildApp(options: BuildAppOptions = {}) {
   const app = Fastify({
     logger: buildLoggerOptions(env),
     trustProxy: env.ORIGIN_PROXY_SECRET
-      ? (address: string, hop: number) => hop === 0 && ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(address)
+      ? (address: string, hop: number) => hop === 0 && (env.CLOUD_HOSTED_ORIGIN || ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(address))
       : env.TRUST_PROXY,
   });
 
@@ -82,6 +82,7 @@ export async function buildApp(options: BuildAppOptions = {}) {
   const originSecret = env.ORIGIN_PROXY_SECRET;
   if (originSecret) {
     app.addHook('onRequest', async (request, reply) => {
+      if (env.CLOUD_HOSTED_ORIGIN && request.method === 'GET' && request.raw.url === '/healthz') return;
       const secret = request.headers['x-strawlabs-origin-secret'];
       const clientIp = request.headers['x-strawlabs-client-ip'];
       if (typeof secret !== 'string' || !constantTimeEqual(originSecret, secret) ||
@@ -173,6 +174,8 @@ export async function buildApp(options: BuildAppOptions = {}) {
     });
   });
 
+  if (env.CLOUD_HOSTED_ORIGIN) app.get('/healthz', async () => ({ status: 'ok' }));
+
   app.get('/api/v1/health', async () => {
     await prisma.$queryRaw`SELECT 1`;
     return { status: 'ok', service: 'strawlabs-api' };
@@ -215,6 +218,7 @@ export async function buildApp(options: BuildAppOptions = {}) {
       rustInternalToken: env.RUST_INTERNAL_TOKEN,
       rustTimeoutMs: env.RUST_TIMEOUT_MS,
       allowTsFallback: env.ALLOW_TS_ATTACHMENT_FALLBACK,
+      storage: env.SUPABASE_STORAGE_URL && env.SUPABASE_STORAGE_SECRET_KEY ? { url: env.SUPABASE_STORAGE_URL, key: env.SUPABASE_STORAGE_SECRET_KEY, bucket: env.SUPABASE_STORAGE_BUCKET } : undefined,
     },
     (msg, meta) => app.log.warn({ msg, ...(meta ?? {}) }),
   );

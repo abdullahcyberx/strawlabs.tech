@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { SupabaseAttachmentStorage, type StorageConfig } from './supabaseStorage.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pipeline } from 'node:stream/promises';
@@ -24,6 +25,7 @@ export interface AttachmentConfig {
   rustInternalToken: string;
   rustTimeoutMs: number;
   allowTsFallback: boolean;
+  storage?: StorageConfig;
 }
 
 function sanitizeDisplayFilename(raw: string): string {
@@ -36,6 +38,7 @@ function sanitizeDisplayFilename(raw: string): string {
 
 export class AttachmentsService {
   private readonly vaultRoot: string;
+  private readonly storage?: SupabaseAttachmentStorage;
 
   constructor(
     private readonly prisma: PrismaClient,
@@ -43,6 +46,7 @@ export class AttachmentsService {
     private readonly config: AttachmentConfig,
     private readonly logWarn: (msg: string, meta?: Record<string, unknown>) => void,
   ) {
+    this.storage = config.storage ? new SupabaseAttachmentStorage(config.storage) : undefined;
     this.vaultRoot = path.resolve(config.uploadDir);
     fs.mkdirSync(this.vaultRoot, { recursive: true });
   }
@@ -206,6 +210,10 @@ export class AttachmentsService {
         );
       }
 
+      if (this.storage) {
+        await this.storage.put(storageKey, destPath);
+        await fs.promises.unlink(destPath).catch(() => {});
+      }
       return {
         storageKey,
         safeName,
@@ -215,6 +223,15 @@ export class AttachmentsService {
     } catch (err) {
       await fs.promises.unlink(destPath).catch(() => {});
       throw err;
+    }
+  }
+
+  private async removeArtifact(storageKey: string) {
+    try {
+      if (this.storage) await this.storage.remove(storageKey);
+      else await fs.promises.unlink(this.resolveVaultPath(storageKey));
+    } catch {
+      this.logWarn('Attachment cleanup failed; reconcile orphaned artifact', { storageKey });
     }
   }
 
@@ -271,7 +288,9 @@ export class AttachmentsService {
 
       return { attachment };
     } catch (err) {
-      await fs.promises.unlink(this.resolveVaultPath(inspected.storageKey)).catch(() => {});
+      // A DB write or audit may have committed before a network failure. Retain
+      // the object rather than delete a potentially referenced artifact.
+      this.logWarn('Attachment operation failed; reconcile object against database', { storageKey: inspected.storageKey });
       throw err;
     }
   }
@@ -319,7 +338,7 @@ export class AttachmentsService {
       });
 
       // Remove old artifact only after DB update succeeds
-      await fs.promises.unlink(this.resolveVaultPath(existing.storageKey)).catch(() => {});
+      await this.removeArtifact(existing.storageKey);
 
       await this.audit.record({
         actorId: auth.userId,
@@ -332,7 +351,9 @@ export class AttachmentsService {
 
       return { attachment: updated };
     } catch (err) {
-      await fs.promises.unlink(this.resolveVaultPath(inspected.storageKey)).catch(() => {});
+      // A DB write or audit may have committed before a network failure. Retain
+      // the object rather than delete a potentially referenced artifact.
+      this.logWarn('Attachment operation failed; reconcile object against database', { storageKey: inspected.storageKey });
       throw err;
     }
   }
@@ -350,7 +371,7 @@ export class AttachmentsService {
     if (!existing) throw new NotFoundError('Attachment not found');
 
     await this.prisma.challengeAttachment.delete({ where: { id: existing.id } });
-    await fs.promises.unlink(this.resolveVaultPath(existing.storageKey)).catch(() => {});
+    await this.removeArtifact(existing.storageKey);
 
     await this.audit.record({
       actorId: auth.userId,
@@ -418,20 +439,23 @@ export class AttachmentsService {
     await this.assertCanDownloadChallenge(auth, att.challenge);
 
     const fullPath = this.resolveVaultPath(att.storageKey);
-    if (!fs.existsSync(fullPath)) {
+    if (!this.storage && !fs.existsSync(fullPath)) {
       throw new NotFoundError('Attachment file is missing from vault');
     }
 
+    const stream = this.storage ? await this.storage.get(att.storageKey) : fs.createReadStream(fullPath);
+    try {
     await this.prisma.challengeAttachment.update({
       where: { id: att.id },
       data: { downloadCount: { increment: 1 } },
     });
+    } catch (err) { stream.destroy(); throw err; }
 
     return {
       originalName: att.originalName,
       mimeType: att.mimeType,
       sizeBytes: att.sizeBytes,
-      stream: fs.createReadStream(fullPath),
+      stream,
     };
   }
 }

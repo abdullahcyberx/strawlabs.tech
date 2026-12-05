@@ -1,6 +1,6 @@
 // Real React assets on Workers; existing Node API remains on a private loopback
 // listener published via Cloudflare Tunnel. This is not a Fastify runtime port.
-const ORIGIN = 'https://origin.strawlabs.tech';
+const DEFAULT_ORIGIN = 'https://origin.strawlabs.tech';
 const PUBLIC_HOST = 'strawlabs.tech';
 const hopHeaders = [
   'connection', 'keep-alive', 'proxy-authenticate', 'proxy-authorization',
@@ -30,6 +30,13 @@ export default {
     if (typeof secret !== 'string' || !/^[0-9a-f]{64}$/i.test(secret)) {
       return error(503, 'ORIGIN_NOT_CONFIGURED', 'Backend is not configured.');
     }
+    let origin;
+    try {
+      origin = new URL(env.BACKEND_ORIGIN || DEFAULT_ORIGIN);
+      if (origin.protocol !== 'https:' || origin.username || origin.password || origin.pathname !== '/' || origin.search || origin.hash || [PUBLIC_HOST, 'api.strawlabs.tech'].includes(origin.hostname)) throw new Error('Invalid origin');
+    } catch {
+      return error(503, 'ORIGIN_NOT_CONFIGURED', 'Backend origin is invalid.');
+    }
     const clientIp = request.headers.get('CF-Connecting-IP');
     if (!clientIp) return error(400, 'CLIENT_IP_MISSING', 'Invalid request.');
     const headers = new Headers(request.headers);
@@ -44,7 +51,7 @@ export default {
     headers.set('X-Strawlabs-Origin-Secret', secret);
     headers.set('X-Strawlabs-Client-IP', clientIp);
     try {
-      const upstream = await fetch(ORIGIN + url.pathname + url.search, {
+      const upstream = await fetch(origin.origin + url.pathname + url.search, {
         method: request.method, headers,
         body: request.method === 'GET' || request.method === 'HEAD' ? undefined : request.body,
         redirect: 'manual',

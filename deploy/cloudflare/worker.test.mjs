@@ -36,3 +36,16 @@ test('reject redirects and return unavailable on upstream failure', async t => {
   mock.mock.mockImplementation(async()=>{throw new Error('offline')});
   assert.equal((await worker.fetch(request('/api/v1/health'),env)).status,503);
 });
+test('hosted backend is configurable without changing the public domain', async t => {
+  t.mock.method(globalThis,'fetch',async(url,init)=>{
+    assert.equal(url,'https://example-container.example/api/v1/health');
+    assert.equal(init.headers.get('X-Strawlabs-Origin-Secret'),secret);
+    return new Response('healthy');
+  });
+  assert.equal(await (await worker.fetch(request('/api/v1/health'),{...env,BACKEND_ORIGIN:'https://example-container.example'})).text(),'healthy');
+});
+test('invalid or recursive origin fails closed',async()=>{
+  for(const BACKEND_ORIGIN of ['http://example.com','https://strawlabs.tech','https://user:pass@example.com','https://example.com/path']) {
+    assert.equal((await worker.fetch(request('/api/v1/health'),{...env,BACKEND_ORIGIN})).status,503);
+  }
+});
