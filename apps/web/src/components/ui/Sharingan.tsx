@@ -64,6 +64,18 @@ export function Sharingan({ className = '' }: { className?: string }) {
   const stageRef = useRef<HTMLDivElement | null>(null);
   const irisRef = useRef<SVGGElement | null>(null);
   const spinRef = useRef<SVGGElement | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+
+  useEffect(() => {
+    const audio = new Audio('/sfx/sharingan.mp3');
+    audio.preload = 'auto';
+    audio.volume = 0.85;
+    audioRef.current = audio;
+    return () => {
+      audio.pause();
+      audioRef.current = null;
+    };
+  }, []);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -113,6 +125,11 @@ export function Sharingan({ className = '' }: { className?: string }) {
     const onPointerDown = () => {
       state.targetActive = 1;
       host.classList.add('is-awake');
+      const audio = audioRef.current;
+      if (audio) {
+        audio.currentTime = 0;
+        void audio.play().catch(() => {});
+      }
     };
 
     const onPointerUp = () => {
@@ -177,30 +194,34 @@ export function Sharingan({ className = '' }: { className?: string }) {
         <div className="dl-sharingan-disc">
           <svg className="dl-sharingan-svg" viewBox="0 0 200 200" role="presentation" focusable="false">
             <defs>
-              <radialGradient id="dl-sharingan-iris" cx="0.42" cy="0.36" r="0.78">
-                <stop offset="0" stopColor="#ff4a54" />
-                <stop offset="0.24" stopColor="#e01b2d" />
-                <stop offset="0.5" stopColor="#b81022" />
-                <stop offset="0.76" stopColor="#7a0714" />
-                <stop offset="0.93" stopColor="#3f030b" />
-                <stop offset="1" stopColor="#1e0206" />
+              <radialGradient id="dl-sharingan-iris" cx="0.44" cy="0.38" r="0.8">
+                <stop offset="0" stopColor="#d61a2a" />
+                <stop offset="0.28" stopColor="#b31222" />
+                <stop offset="0.58" stopColor="#7f0b18" />
+                <stop offset="0.84" stopColor="#4a040d" />
+                <stop offset="1" stopColor="#2a0208" />
               </radialGradient>
-              <radialGradient id="dl-sharingan-pupil" cx="0.4" cy="0.35" r="0.75">
-                <stop offset="0" stopColor="#2a0509" />
-                <stop offset="0.6" stopColor="#120103" />
-                <stop offset="1" stopColor="#050001" />
+              <radialGradient id="dl-sharingan-pupil" cx="0.38" cy="0.34" r="0.8">
+                <stop offset="0" stopColor="#1a1a1a" />
+                <stop offset="0.55" stopColor="#080808" />
+                <stop offset="1" stopColor="#000000" />
               </radialGradient>
               <radialGradient id="dl-sharingan-rim" cx="0.5" cy="0.5" r="0.5">
-                <stop offset="0.8" stopColor="#000000" stopOpacity="0" />
-                <stop offset="0.96" stopColor="#000000" stopOpacity="0.5" />
-                <stop offset="1" stopColor="#000000" stopOpacity="0.78" />
+                <stop offset="0.72" stopColor="#000000" stopOpacity="0" />
+                <stop offset="0.92" stopColor="#000000" stopOpacity="0.35" />
+                <stop offset="1" stopColor="#000000" stopOpacity="0.85" />
               </radialGradient>
+              <filter id="dl-sharingan-grain" x="-10%" y="-10%" width="120%" height="120%">
+                <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="3" seed="7" result="noise" />
+                <feColorMatrix type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 0.06 0" result="softNoise" />
+                <feBlend in="SourceGraphic" in2="softNoise" mode="multiply" />
+              </filter>
             </defs>
 
             <g ref={irisRef}>
-              <circle cx="100" cy="100" r="134" fill="url(#dl-sharingan-iris)" />
+              <circle cx="100" cy="100" r="100" fill="url(#dl-sharingan-iris)" />
 
-              <g ref={spinRef} className="dl-sharingan-spin">
+              <g ref={spinRef} className="dl-sharingan-spin" filter="url(#dl-sharingan-grain)">
                 {FIBERS.map((fiber, index) => (
                   <line
                     key={index}
@@ -208,13 +229,16 @@ export function Sharingan({ className = '' }: { className?: string }) {
                     y1={fiber.y1}
                     x2={fiber.x2}
                     y2={fiber.y2}
-                    stroke="#3d0209"
+                    stroke="#2a0207"
                     strokeOpacity={fiber.opacity}
-                    strokeWidth="0.9"
+                    strokeWidth="0.8"
                   />
                 ))}
 
-                <g fill="#12030a">
+                <circle cx="100" cy="100" r="61" fill="none" stroke="#120104" strokeWidth="2.4" />
+                <circle cx="100" cy="100" r="92" fill="none" stroke="#120104" strokeWidth="5" />
+
+                <g fill="#0a0a0a">
                   {TOMOE_ANGLES.map((angle) => (
                     <g key={angle} transform={`rotate(${angle} 100 100)`}>
                       <path d={TOMOE.path} />
@@ -224,11 +248,11 @@ export function Sharingan({ className = '' }: { className?: string }) {
                 </g>
               </g>
 
-              <circle cx="100" cy="100" r="11" fill="url(#dl-sharingan-pupil)" />
+              <circle cx="100" cy="100" r="12.5" fill="url(#dl-sharingan-pupil)" />
+              <circle cx="100" cy="100" r="12.5" fill="none" stroke="#1f1f1f" strokeWidth="0.8" />
             </g>
 
-            <circle cx="100" cy="100" r="99" fill="url(#dl-sharingan-rim)" />
-            <circle cx="100" cy="100" r="97.5" fill="none" stroke="#ff6b6b" strokeOpacity="0.12" strokeWidth="1.2" />
+            <circle cx="100" cy="100" r="100" fill="url(#dl-sharingan-rim)" />
           </svg>
         </div>
         <span className="dl-sharingan-shine" />

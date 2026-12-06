@@ -195,15 +195,15 @@
 .dl-landing-sharingan {
   position: relative;
   z-index: 1;
-  width: min(78%, 380px);
+  width: min(72%, 340px);
   height: auto;
   aspect-ratio: 1;
-  filter: drop-shadow(0 0 26px rgba(210, 31, 43, 0.2));
+  filter: drop-shadow(0 0 24px rgba(140, 12, 24, 0.18));
 }
 
 @media (max-width: 1024px) {
   .dl-landing-sharingan {
-    width: min(62%, 320px);
+    width: min(58%, 290px);
   }
 }
 
@@ -429,7 +429,7 @@
   }
 
   .dl-landing-sharingan {
-    width: min(64%, 230px);
+    width: min(58%, 220px);
   }
 
   .dl-landing-scroll {
@@ -456,7 +456,7 @@
   }
 
   .dl-landing-sharingan {
-    width: min(62%, 200px);
+    width: min(58%, 190px);
   }
 
   .dl-landing-actions .dl-btn {
