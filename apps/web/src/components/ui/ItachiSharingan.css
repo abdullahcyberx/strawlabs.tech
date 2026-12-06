@@ -1,0 +1,120 @@
+.dl-sharingan-eye {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 1;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.dl-sharingan-eye-glow {
+  position: absolute;
+  inset: -12%;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 50% 50%,
+    rgba(226, 31, 54, 0.38),
+    rgba(210, 31, 43, 0.14) 46%,
+    transparent 70%
+  );
+  filter: blur(26px);
+  animation: dl-eye-breathe 6.5s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.dl-sharingan-eye.is-awake .dl-sharingan-eye-glow {
+  background: radial-gradient(
+    circle at 50% 50%,
+    rgba(255, 46, 62, 0.62),
+    rgba(210, 31, 43, 0.26) 46%,
+    transparent 72%
+  );
+}
+
+.dl-sharingan-eye-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+
+.dl-sharingan-eye-disc {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 50%;
+  background: #1a0206;
+  box-shadow:
+    inset 0 0 60px rgba(0, 0, 0, 0.6),
+    inset 0 0 12px rgba(0, 0, 0, 0.75),
+    0 22px 60px rgba(0, 0, 0, 0.55),
+    0 0 54px rgba(210, 31, 43, 0.22);
+}
+
+.dl-sharingan-eye-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.dl-sharingan-eye-spin {
+  transform-box: view-box;
+  transform-origin: 100px 100px;
+}
+
+.dl-sharingan-eye-lid {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: linear-gradient(
+    180deg,
+    rgba(0, 0, 0, 0.45),
+    transparent 26%,
+    transparent 74%,
+    rgba(0, 0, 0, 0.35)
+  );
+  pointer-events: none;
+}
+
+.dl-sharingan-eye-ring {
+  position: absolute;
+  inset: -1.5%;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 90, 100, 0.22);
+  box-shadow: 0 0 24px rgba(210, 31, 43, 0.18);
+  pointer-events: none;
+}
+
+.dl-sharingan-eye-shine {
+  position: absolute;
+  top: 12%;
+  left: 16%;
+  width: 20%;
+  height: 10%;
+  border-radius: 50%;
+  background: linear-gradient(140deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0));
+  transform: rotate(-22deg);
+  filter: blur(2px);
+  pointer-events: none;
+}
+
+@keyframes dl-eye-breathe {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 0.9;
+    transform: scale(1.05);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dl-sharingan-eye-glow {
+    animation: none !important;
+  }
+}

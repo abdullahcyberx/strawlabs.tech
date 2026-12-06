@@ -192,13 +192,13 @@
   min-height: 420px;
 }
 
-.dl-landing-hat {
-  width: min(108%, 640px);
+.dl-landing-eye {
+  width: min(96%, 470px);
 }
 
 @media (max-width: 1024px) {
-  .dl-landing-hat {
-    width: min(100%, 540px);
+  .dl-landing-eye {
+    width: min(78%, 400px);
   }
 }
 
