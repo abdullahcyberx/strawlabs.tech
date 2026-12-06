@@ -1,0 +1,12 @@
+import { useState } from 'react';
+import { Button } from './ui/Button';
+import { Card } from './ui/Card';
+import { Input } from './ui/Input';
+import { StatusBanner } from './ui/StatusBanner';
+import { apiFetch } from '../lib/api';
+export function AdminParticipantPasswordReset({userId,username}:{userId:string;username:string}){
+ const [password,setPassword]=useState(''),[confirm,setConfirm]=useState(''),[reason,setReason]=useState(''),[verified,setVerified]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
+ return <Card><h3 className="dl-feature-title">RESET PARTICIPANT PASSWORD — @{username}</h3><p>Verify the participant's identity outside the website. The registered email is not verified and cannot prove identity. Privately deliver the new password; never put it in audit remarks.</p>{error&&<StatusBanner kind="error" message={error}/>} {notice&&<StatusBanner kind="success" message={notice}/>}
+ <form className="solo-form" onSubmit={async e=>{e.preventDefault();if(busy)return;setError('');setNotice('');if(!verified||password!==confirm||password.length<12||new TextEncoder().encode(password).length>72){setError('Confirm identity and enter matching passwords (12 characters minimum, 72 UTF-8 bytes maximum).');return;}if(!window.confirm('Reset password and revoke existing StrawLabs sessions for @'+username+'?'))return;setBusy(true);try{await apiFetch('/api/v1/admin/users/'+encodeURIComponent(userId)+'/password-reset',{method:'POST',body:JSON.stringify({password,reason,identityVerified:true})});setNotice('Password reset confirmed. Existing StrawLabs sessions revoked.');setReason('');setVerified(false);}catch(err){setError(err instanceof Error?err.message:'Password reset failed.');}finally{setPassword('');setConfirm('');setBusy(false);}}}>
+ <Input label="NEW PASSWORD" type="password" autoComplete="new-password" minLength={12} maxLength={72} required value={password} onChange={e=>setPassword(e.target.value)}/><Input label="CONFIRM PASSWORD" type="password" autoComplete="new-password" required value={confirm} onChange={e=>setConfirm(e.target.value)}/><Input label="IDENTITY VERIFICATION REASON" required minLength={3} maxLength={500} value={reason} onChange={e=>setReason(e.target.value)}/><label><input type="checkbox" checked={verified} onChange={e=>setVerified(e.target.checked)}/> I independently verified the account owner's identity.</label><Button type="submit" disabled={busy||!verified}>RESET PASSWORD</Button></form></Card>;
+}
