@@ -102,6 +102,20 @@ jobs:
             deploy/edge/stage5-event-edit.sql
             deploy/edge/stage6-page-editor.sql
           retention-days: 7
+      - name: Validate competition operations and credential reset
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c 'ALTER TABLE auth.users ADD COLUMN encrypted_password text;'
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f deploy/edge/stage5-solo-operations.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f deploy/edge/stage6-password-reset.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f deploy/edge/ci-solo-operations-test.sql
+          bash deploy/edge/ci-solo-operations-race.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: strawlabs-competition-operations-sql
+          path: |
+            deploy/edge/stage5-solo-operations.sql
+            deploy/edge/stage6-password-reset.sql
+          retention-days: 7
       - name: Build original frontend with migrated controls
         run: npm run build:shared && npm run build:web
       - uses: actions/upload-artifact@v4

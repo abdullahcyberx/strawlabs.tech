@@ -80,7 +80,9 @@ async function login(req,env){
   const auth=await upstreamJson(res);
   if(auth.user?.id!==target.authId||!auth.user?.email_confirmed_at)fail(401,'UNAUTHORIZED','Invalid credentials');
   const raw=token(),csrf=token();
-  const s=await rpc(env,'session_create',{p_auth_id:target.authId,p_hash:await hash(raw),p_csrf:csrf});
+  const args={p_auth_id:target.authId,p_hash:await hash(raw),p_csrf:csrf};
+  // Old databases can still log in while the additive reset migration is being deployed.
+  const s=typeof target.credentialEpoch==='string'?await rpc(env,'session_create_guarded',{...args,p_epoch:target.credentialEpoch}):await rpc(env,'session_create',args);
   if(!s)fail(401,'UNAUTHORIZED','Invalid credentials');
   return json(s,200,{'Set-Cookie':`${COOKIE}=${raw}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=${TTL}`});
 }
@@ -123,7 +125,7 @@ async function adminCall(req,env,name,op,id='',data={}){
   const write=!['GET','HEAD'].includes(req.method);let csrf=null;
   if(write){origin(req);csrf=req.headers.get('X-CSRF-Token');if(!validToken(csrf))fail(403,'CSRF_INVALID','Invalid CSRF token.');}
   const args={p_hash:await hash(raw)};
-  if(name==='admin_challenge'||name==='admin_users'||name==='notifications_access'||name==='admin_settings'||name==='edge_admin_hint'||name==='edge_participant_hint'||name==='edge_attachment_access'||name==='edge_announcements'||name==='solo_admin'||name==='edge_pages')Object.assign(args,{p_csrf:csrf,p_op:op,p_id:id,p_data:data});
+  if(name==='admin_challenge'||name==='admin_users'||name==='notifications_access'||name==='admin_settings'||name==='edge_admin_hint'||name==='edge_participant_hint'||name==='edge_attachment_access'||name==='edge_announcements'||name==='solo_admin'||name==='edge_pages'||name==='solo_ops')Object.assign(args,{p_csrf:csrf,p_op:op,p_id:id,p_data:data});
   if(name==='admin_audit_list')args.p_data=data;
   return rpcResult(await rpc(env,name,args));
 }
@@ -164,6 +166,20 @@ async function createAdmin(req,env){
   if(target?.authId!==id)fail(503,'ADMIN_CREATE_UNAVAILABLE','Administrator creation could not be confirmed. Check Manage Users.');
   return json({created:true,username,role:'PLATFORM_ADMIN'},201);
 }
+async function resetParticipantPassword(req,env,id){
+  origin(req);const ss=await session(req,env);const csrf=req.headers.get('X-CSRF-Token');
+  if(!secureEq(csrf,ss.csrfToken)||!ss.user.roles.includes('SUPER_ADMIN')||!ss.user.permissions.includes('user:manage'))fail(403,'FORBIDDEN','Super administrator and valid CSRF required.');
+  const b=await body(req);const reason=typeof b.reason==='string'?b.reason.trim():'';
+  if(Object.keys(b).some(k=>!['reason','password','identityVerified'].includes(k))||b.identityVerified!==true||reason.length<3||reason.length>500||typeof b.password!=='string'||b.password.length<12||new TextEncoder().encode(b.password).length>72)fail(400,'VALIDATION_ERROR','Confirm identity and enter a password of at least 12 characters (maximum 72 UTF-8 bytes).');
+  const args={p_hash:await hash(cookie(req)),p_csrf:csrf,p_id:id};
+  const target=await rpc(env,'password_reset_prepare',{...args,p_reason:reason});if(target?.error)return rpcResult(target);
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(target?.authId||''))fail(503,'RESET_UNAVAILABLE','Password reset target unavailable.');
+  const response=await supabaseFetch(config(env)+'/auth/v1/admin/users/'+target.authId,{method:'PUT',headers:{apikey:env.SUPABASE_SECRET_KEY,'Content-Type':'application/json'},body:JSON.stringify({password:b.password})});
+  if(response.status===429)fail(429,'RATE_LIMITED','Too many reset attempts.');
+  if(!response.ok)fail(503,'RESET_UNAVAILABLE','Password update was not confirmed. Check account and audit log before retrying.');
+  const updated=await upstreamJson(response);if(updated.id!==target.authId)fail(503,'RESET_UNAVAILABLE','Password update was not confirmed.');
+  return rpcResult(await rpc(env,'password_reset_complete',{...args,p_auth_id:target.authId}));
+}
 async function adminRoutes(req,env,url){
   const p=url.pathname,m=req.method;
   if(p==='/api/v1/admin/settings'&&m==='GET')return adminCall(req,env,'admin_settings','get');
@@ -184,6 +200,8 @@ async function adminRoutes(req,env,url){
     const op=(!match[2]&&m==='PATCH')?'edit':(!match[2]&&m==='DELETE')?'delete':(match[2]==='transition'&&m==='POST')?'transition':(match[2]==='flag'&&['POST','PUT'].includes(m))?'flag':null;
     if(op)return adminCall(req,env,'admin_challenge',op,match[1],op==='delete'?{}:await checkedAdminBody(req,env,op==='flag'));
   }
+  const resetMatch=p.match(/^\/api\/v1\/admin\/users\/([a-zA-Z0-9_-]{1,64})\/password-reset$/);
+  if(m==='POST'&&resetMatch)return resetParticipantPassword(req,env,resetMatch[1]);
   if(m==='POST'&&p==='/api/v1/admin/users/create-admin')return createAdmin(req,env);
   if(m==='GET'&&p==='/api/v1/admin/users')return adminCall(req,env,'admin_users','list','',{page:intParam(url,'page',1,10000),limit:intParam(url,'limit',20,50),search:param(url,'search',120),status:param(url,'status',20),role:param(url,'role',32)});
   match=p.match(/^\/api\/v1\/admin\/users\/([a-zA-Z0-9_-]{1,64})(?:\/(roles|suspend|ban|restore)(?:\/([A-Z_]{1,32}))?)?$/);
@@ -198,25 +216,26 @@ async function adminRoutes(req,env,url){
 const ATTACHMENT_MAX=2097152;
 const BUCKET='strawlabs-attachments';
 const safeName=s=>typeof s==='string'&&/^[A-Za-z0-9][A-Za-z0-9._ -]{0,119}$/.test(s)&&!s.includes('..')&&/\.(txt|log|csv|json|pcap|pcapng|png|jpg|jpeg|bin|dat|hex|pdf)$/i.test(s);
+const safeOpaqueName=s=>typeof s==='string'&&/^[A-Za-z0-9][A-Za-z0-9._ -]{0,119}$/.test(s)&&!s.includes('..')&&!s.endsWith('.')&&!s.endsWith(' ');
 const safeStorageKey=s=>typeof s==='string'&&/^v1\/c[a-f0-9]{24}$/.test(s);
-async function attachmentUpload(req,env,challengeId){
+async function attachmentUpload(req,env,challengeId,rpcName='edge_attachment_access'){
   origin(req);const ss=await session(req,env);const csrf=req.headers.get('X-CSRF-Token');if(!secureEq(csrf,ss.csrfToken))fail(403,'CSRF_INVALID','Invalid CSRF token.');if(!ss.user.permissions.includes('challenge:edit'))fail(403,'FORBIDDEN','Challenge edit permission required.');
   const contentType=req.headers.get('Content-Type')||'';if(contentType.length>250||!/^multipart\/form-data;\s*boundary=/i.test(contentType))fail(415,'INVALID_CONTENT_TYPE','Expected a multipart file upload.');
   const bytes=await readBounded(req,ATTACHMENT_MAX+16384);let form;try{form=await new Response(bytes,{headers:{'Content-Type':contentType}}).formData();}catch{fail(400,'VALIDATION_ERROR','Invalid multipart upload.');}
   const parts=[...form.entries()];if(parts.length!==1||parts[0][0]!=='file'||typeof parts[0][1]==='string')fail(400,'VALIDATION_ERROR','Exactly one file is required.');
-  const file=parts[0][1];if(!safeName(file.name)||file.size<1||file.size>ATTACHMENT_MAX)fail(400,'VALIDATION_ERROR','Use a supported file name and a file no larger than 2 MiB. Archives and executables are not enabled.');
+  const file=parts[0][1];if(!(rpcName==='solo_ops'?safeOpaqueName(file.name):safeName(file.name))||file.size<1||file.size>ATTACHMENT_MAX)fail(400,'VALIDATION_ERROR','Use a safe file name and a file no larger than 2 MiB.');
   const data=await file.arrayBuffer();const digest=hex(await crypto.subtle.digest('SHA-256',data));const args={p_hash:await hash(cookie(req)),p_csrf:csrf,p_id:challengeId};
-  const reservation=await rpc(env,'edge_attachment_access',{...args,p_op:'prepare',p_data:{originalName:file.name,sizeBytes:file.size,sha256:digest}});if(reservation?.error)return rpcResult(reservation);
+  const reservation=await rpc(env,rpcName,{...args,p_op:'prepare',p_data:{originalName:file.name,sizeBytes:file.size,sha256:digest}});if(reservation?.error)return rpcResult(reservation);
   if(!safeStorageKey(reservation?.storageKey)||!/^c[a-f0-9]{24}$/.test(reservation?.attachmentId)||reservation.storageKey!=='v1/'+reservation.attachmentId)fail(503,'STORAGE_UNAVAILABLE','Invalid upload reservation.');
   const response=await supabaseFetch(config(env)+'/storage/v1/object/'+BUCKET+'/'+reservation.storageKey,{method:'POST',headers:{apikey:env.SUPABASE_SECRET_KEY,'Content-Type':'application/octet-stream','x-upsert':'false','Cache-Control':'no-store'},body:data});
   if(!response.ok)fail(503,'STORAGE_UNAVAILABLE','Storage upload failed. Verify the private bucket exists.');
   // No deletion on ambiguous commit errors: a committed attachment must never lose its object.
-  return rpcResult(await rpc(env,'edge_attachment_access',{...args,p_op:'commit',p_data:{attachmentId:reservation.attachmentId}}));
+  return rpcResult(await rpc(env,rpcName,{...args,p_op:'commit',p_data:{attachmentId:reservation.attachmentId}}));
 }
-async function attachmentDownload(req,env,id){
+async function attachmentDownload(req,env,id,rpcName='edge_attachment_access'){
   const raw=cookie(req);if(!raw)fail(401,'UNAUTHORIZED','Login required.');
-  const result=await rpc(env,'edge_attachment_access',{p_hash:await hash(raw),p_csrf:null,p_id:id,p_op:'download',p_data:{}});if(result?.error)return rpcResult(result);
-  if(!safeStorageKey(result?.storageKey)||!safeName(result.originalName)||!Number.isInteger(result.sizeBytes)||result.sizeBytes<1||result.sizeBytes>ATTACHMENT_MAX)fail(503,'STORAGE_UNAVAILABLE','Invalid attachment metadata.');
+  const result=await rpc(env,rpcName,{p_hash:await hash(raw),p_csrf:null,p_id:id,p_op:'download',p_data:{}});if(result?.error)return rpcResult(result);
+  if(!safeStorageKey(result?.storageKey)||!(rpcName==='solo_ops'?safeOpaqueName(result.originalName):safeName(result.originalName))||!Number.isInteger(result.sizeBytes)||result.sizeBytes<1||result.sizeBytes>ATTACHMENT_MAX)fail(503,'STORAGE_UNAVAILABLE','Invalid attachment metadata.');
   const response=await supabaseFetch(config(env)+'/storage/v1/object/authenticated/'+BUCKET+'/'+result.storageKey,{method:'GET',headers:{apikey:env.SUPABASE_SECRET_KEY}});
   if(!response.ok||!response.body)fail(503,'STORAGE_UNAVAILABLE','Attachment is unavailable.');
   const len=response.headers.get('Content-Length');if(len!==null&&Number(len)!==result.sizeBytes)fail(503,'STORAGE_UNAVAILABLE','Attachment size mismatch.');
@@ -248,6 +267,23 @@ async function participantRoutes(req,env,url){
 // Solo event API uses isolated event RPCs; never falls through to practice scoring.
 async function soloRoutes(req,env,url){
   const p=url.pathname,m=req.method;
+  let ops=p.match(/^\/api\/v1\/admin\/solo\/events\/(c[a-f0-9]{24})\/(participants|submissions|results|disqualify|reinstate|finalize)$/);
+  if(ops){const [,id,op]=ops;
+    if(m==='GET'&&['participants','submissions','results'].includes(op))return adminCall(req,env,'solo_ops',op,id,{page:intParam(url,'page',1,10000),limit:intParam(url,'limit',50,100),userId:param(url,'userId',64),challengeId:param(url,'challengeId',64)});
+    if(m==='POST'&&['disqualify','reinstate','finalize'].includes(op))return adminCall(req,env,'solo_ops',op,id,await checkedAdminBody(req,env));
+  }
+  ops=p.match(/^\/api\/v1\/admin\/solo\/challenges\/(c[a-f0-9]{24})\/(content|attachments|hint-save|hint-delete|file-delete)$/);
+  if(ops){const [,id,op]=ops;
+    if(m==='GET'&&op==='content')return adminCall(req,env,'solo_ops','admin-content',id);
+    if(m==='POST'&&op==='attachments')return attachmentUpload(req,env,id,'solo_ops');
+    if(m==='POST'&&['hint-save','hint-delete','file-delete'].includes(op))return adminCall(req,env,'solo_ops',op,id,await checkedAdminBody(req,env));
+  }
+  ops=p.match(/^\/api\/v1\/solo\/challenges\/(c[a-f0-9]{24})\/(content|unlock)$/);
+  if(ops&&m==='GET'&&ops[2]==='content')return adminCall(req,env,'solo_ops','content',ops[1]);
+  if(ops&&m==='POST'&&ops[2]==='unlock')return adminCall(req,env,'solo_ops','unlock',ops[1],await checkedAdminBody(req,env));
+  ops=p.match(/^\/api\/v1\/solo\/attachments\/(c[a-f0-9]{24})\/download$/);
+  if(ops&&m==='GET')return attachmentDownload(req,env,ops[1],'solo_ops');
+  if(m==='GET'&&p==='/api/v1/health/operations')return rpcResult(await rpc(env,'solo_operations_health'));
   if(m==='GET'&&p==='/api/v1/health/solo')return rpcResult(await rpc(env,'solo_health'));
   if(m==='GET'&&p==='/api/v1/solo/events')return rpcResult(await rpc(env,'solo_read',{p_hash:await sessionHash(req),p_op:'list',p_slug:'',p_page:1,p_limit:25}));
   let match=p.match(/^\/api\/v1\/solo\/events\/([a-z0-9-]{1,64})(?:\/(challenges|board|register|submit))?$/);

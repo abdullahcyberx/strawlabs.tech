@@ -5,6 +5,7 @@ import { Card } from '../components/ui/Card';
 import { EmptyState } from '../components/ui/EmptyState';
 import { Input } from '../components/ui/Input';
 import { StatusBanner } from '../components/ui/StatusBanner';
+import { AdminParticipantPasswordReset } from '../components/AdminParticipantPasswordReset';
 import { useAuth } from '../context/AuthContext';
 import { ApiClientError, apiFetch } from '../lib/api';
 
@@ -337,6 +338,7 @@ export function AdminUsersPage() {
         </div>
 
         {/* Selected User Inspector */}
+        {selectedUser && user?.roles.includes('SUPER_ADMIN') && canManageUsers && selectedUser.accountStatus==='ACTIVE' && selectedUser.roles.length===1 && selectedUser.roles[0]==='PARTICIPANT' && <AdminParticipantPasswordReset key={selectedUser.id} userId={selectedUser.id} username={selectedUser.username}/>}
         {selectedUser && (
           <div style={{ marginTop: '32px' }}>
             <Card>
