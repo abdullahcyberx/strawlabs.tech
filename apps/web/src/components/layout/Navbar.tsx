@@ -1,243 +1,55 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { apiFetch } from '../../lib/api';
 import { StrawLabsLogo } from '../ui/StrawLabsLogo';
 import './layout.css';
 
 export function Navbar() {
-  const [drawerOpen, setDrawerOpen] = useState(false);
-  const [unreadCount, setUnreadCount] = useState(0);
+  const [open, setOpen] = useState(false);
+  const [unread, setUnread] = useState(0);
   const { user, logout } = useAuth();
-  const navigate = useNavigate();
-
-  const loadUnreadCount = useCallback(async () => {
-    if (!user) {
-      setUnreadCount(0);
-      return;
-    }
-    try {
-      const res = await apiFetch<{ unreadCount: number }>('/api/v1/notifications?limit=1');
-      setUnreadCount(res.unreadCount ?? 0);
-    } catch {
-      // Non-blocking (e.g. rate-limited or transient errors)
-    }
+  const navigate = useNavigate(), location = useLocation();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const has = (p:string) => user?.permissions.includes(p) === true;
+  const staff = user?.roles.some(r => ['SUPER_ADMIN','PLATFORM_ADMIN'].includes(r)) === true;
+  const adminLinks: [string,string][] = [];
+  if (staff && has('audit:logs:read') && has('user:manage')) adminLinks.push(['/admin','Admin Overview']);
+  if (staff && has('competition:manage')) adminLinks.push(['/admin/competitions','Manage CTF Events']);
+  if (has('challenge:create')) adminLinks.push(['/admin/challenges','Manage Practice Challenges']);
+  if (has('user:manage')) adminLinks.push(['/admin/users','User Management']);
+  if (user?.roles.includes('SUPER_ADMIN') && has('user:manage')) adminLinks.push(['/admin/recovery','Recovery Requests']);
+  if (has('audit:logs:read')) adminLinks.push(['/admin/audit-logs','Audit Logs']);
+  if (has('platform:settings:manage')) adminLinks.push(['/admin/settings','Platform Settings'],['/admin/pages','Pages CMS']);
+  const loadUnread = useCallback(async () => {
+    if (!user) { setUnread(0); return; }
+    try { const r = await apiFetch<{unreadCount:number}>('/api/v1/notifications?limit=1'); setUnread(r.unreadCount || 0); } catch { /* non-blocking */ }
   }, [user]);
-
+  useEffect(() => { void loadUnread(); window.addEventListener('focus',loadUnread); return () => window.removeEventListener('focus',loadUnread); }, [loadUnread]);
+  useEffect(() => { setOpen(false); }, [location.key,user?.id]);
   useEffect(() => {
-    void loadUnreadCount();
-  }, [loadUnreadCount]);
-
-  useEffect(() => {
-    function onFocus() {
-      void loadUnreadCount();
-    }
-    window.addEventListener('focus', onFocus);
-    return () => window.removeEventListener('focus', onFocus);
-  }, [loadUnreadCount]);
-
-  async function handleLogout() {
-    await logout();
-    setDrawerOpen(false);
-    navigate('/');
-  }
-
-  return (
-    <>
-      <header className="dl-nav">
-        <div className="dl-nav-inner">
-          <button
-            type="button"
-            className="dl-menu-btn"
-            aria-label="Open navigation menu"
-            aria-expanded={drawerOpen}
-            onClick={() => setDrawerOpen(true)}
-          >
-            <svg width="20" height="14" viewBox="0 0 20 14" fill="none" aria-hidden="true">
-              <line x1="0" y1="1" x2="20" y2="1" stroke="currentColor" strokeWidth="1.5" />
-              <line x1="0" y1="7" x2="20" y2="7" stroke="currentColor" strokeWidth="1.5" />
-              <line x1="0" y1="13" x2="20" y2="13" stroke="currentColor" strokeWidth="1.5" />
-            </svg>
-            <span>MENU</span>
-          </button>
-
-          <Link to="/" className="dl-brand" aria-label="StrawLabs Home">
-            <StrawLabsLogo size={46} />
-          </Link>
-
-          <nav className="dl-nav-actions" aria-label="Primary actions">
-            <NavLink to="/competitions" className="dl-hide-mobile">EVENTS</NavLink>
-            <NavLink to="/challenges">CHALLENGES</NavLink>
-            <NavLink to="/leaderboard">SCOREBOARD</NavLink>
-            {user ? (
-              <>
-                <NavLink to="/dashboard" className="dl-hide-mobile">DASHBOARD</NavLink>
-                <NavLink to="/notifications" className="dl-hide-mobile" aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'}>
-                  ALERTS
-                  {unreadCount > 0 && (
-                    <span className="dl-badge dl-badge-gold" style={{ marginLeft: '6px', fontSize: '10px', padding: '1px 6px' }}>
-                      {unreadCount}
-                    </span>
-                  )}
-                </NavLink>
-                <button
-                  type="button"
-                  onClick={() => void handleLogout()}
-                  style={{
-                    background: 'transparent',
-                    border: 'none',
-                    color: 'var(--text-ash)',
-                    cursor: 'pointer',
-                    fontFamily: 'inherit',
-                    fontSize: 'inherit',
-                    letterSpacing: 'inherit',
-                    textTransform: 'uppercase',
-                  }}
-                >
-                  LOGOUT
-                </button>
-              </>
-            ) : (
-              <>
-                <Link to="/login">LOGIN</Link>
-                <Link to="/register" style={{ color: 'var(--color-gold)' }}>
-                  REGISTER
-                </Link>
-              </>
-            )}
-          </nav>
-        </div>
-      </header>
-
-      {drawerOpen && (
-        <div
-          className="dl-drawer-backdrop"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Primary Navigation"
-          onClick={() => setDrawerOpen(false)}
-        >
-          <div className="dl-drawer" onClick={(e) => e.stopPropagation()}>
-            <div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <StrawLabsLogo size={42} />
-                <button
-                  type="button"
-                  onClick={() => setDrawerOpen(false)}
-                  aria-label="Close navigation menu"
-                  style={{
-                    background: 'transparent',
-                    border: '1px solid var(--border-ghost)',
-                    color: 'var(--color-white)',
-                    padding: '6px 12px',
-                    cursor: 'pointer',
-                    textTransform: 'uppercase',
-                  }}
-                >
-                  CLOSE
-                </button>
-              </div>
-
-              <div className="dl-drawer-links">
-                <Link to="/" className="dl-drawer-link" onClick={() => setDrawerOpen(false)}>
-                  HOME
-                </Link>
-                <Link to="/competitions" className="dl-drawer-link" onClick={() => setDrawerOpen(false)}>
-                  COMPETITIONS
-                </Link>
-                <Link to="/challenges" className="dl-drawer-link" onClick={() => setDrawerOpen(false)}>
-                  CHALLENGES
-                </Link>
-                <Link to="/leaderboard" className="dl-drawer-link" onClick={() => setDrawerOpen(false)}>
-                  SCOREBOARD
-                </Link>
-                <Link to="/achievements" className="dl-drawer-link" onClick={() => setDrawerOpen(false)}>
-                  ACHIEVEMENTS
-                </Link>
-                {user ? (
-                  <>
-                    <Link to="/dashboard" className="dl-drawer-link" onClick={() => setDrawerOpen(false)}>
-                      DASHBOARD
-                    </Link>
-                    <button
-                      type="button"
-                      onClick={() => void handleLogout()}
-                      className="dl-drawer-link"
-                      style={{
-                        background: 'transparent',
-                        borderTop: 'none',
-                        borderLeft: 'none',
-                        borderRight: 'none',
-                        color: 'var(--color-gold)',
-                        textAlign: 'left',
-                        cursor: 'pointer',
-                        fontFamily: 'inherit',
-                      }}
-                    >
-                      LOGOUT ({user.username})
-                    </button>
-                    <Link to="/notifications" className="dl-drawer-link" onClick={() => setDrawerOpen(false)}>
-                      NOTIFICATIONS{unreadCount > 0 ? ` (${unreadCount})` : ''}
-                    </Link>
-                  </>
-                ) : (
-                  <>
-                    <Link to="/login" className="dl-drawer-link" onClick={() => setDrawerOpen(false)}>
-                      LOGIN
-                    </Link>
-                    <Link
-                      to="/register"
-                      className="dl-drawer-link"
-                      style={{ color: 'var(--color-gold)' }}
-                      onClick={() => setDrawerOpen(false)}
-                    >
-                      REGISTER
-                    </Link>
-                    <Link to="/verify-email" className="dl-drawer-link" onClick={() => setDrawerOpen(false)}>
-                      VERIFY EMAIL
-                    </Link>
-                  </>
-                )}
-                <Link to="/admin" className="dl-drawer-link" onClick={() => setDrawerOpen(false)}>
-                  ADMIN OVERVIEW
-                </Link>
-                {user?.permissions.includes('challenge:create') && (
-                  <Link to="/admin/challenges" className="dl-drawer-link" onClick={() => setDrawerOpen(false)}>
-                    MANAGE CHALLENGES
-                  </Link>
-                )}
-                {user?.permissions.includes('user:manage') && (
-                  <Link to="/admin/users" className="dl-drawer-link" onClick={() => setDrawerOpen(false)}>
-                    USER MANAGEMENT
-                  </Link>
-                )}
-                {user?.permissions.includes('audit:logs:read') && (
-                  <Link to="/admin/audit-logs" className="dl-drawer-link" onClick={() => setDrawerOpen(false)}>
-                    AUDIT LOGS
-                  </Link>
-                )}
-                {user?.permissions.includes('analytics:export') && (
-                  <Link to="/admin/analytics" className="dl-drawer-link" onClick={() => setDrawerOpen(false)}>
-                    ANALYTICS
-                  </Link>
-                )}
-                {user?.permissions.includes('platform:settings:manage') && (
-                  <Link to="/admin/settings" className="dl-drawer-link" onClick={() => setDrawerOpen(false)}>
-                    PLATFORM SETTINGS
-                  </Link>
-                )}
-                {user?.permissions.includes('platform:settings:manage') && (
-                  <Link to="/admin/pages" className="dl-drawer-link" onClick={() => setDrawerOpen(false)}>
-                    PAGES CMS
-                  </Link>
-                )}
-              </div>
-            </div>
-
-            <div className="dl-label">WHERE CURIOSITY MEETS EXPLOITATION</div>
-          </div>
-        </div>
-      )}
-    </>
-  );
+    const d=dialog.current; if(!d)return;
+    if(open && !d.open)d.showModal();
+    if(!open && d.open)d.close();
+    if(!open)return;
+    const old=document.body.style.overflow; document.body.style.overflow='hidden';
+    return ()=>{document.body.style.overflow=old;if(d.open)d.close();};
+  },[open]);
+  async function signOut(){try{await logout();setOpen(false);navigate('/');}catch{setOpen(false);navigate('/');window.alert('Logout could not be confirmed. Close this browser session on shared devices.');}}
+  const links: [string,string][] = [['/','Home'],['/competitions','Competitions'],['/challenges','Practice Challenges'],['/leaderboard','Scoreboard'],['/rules','Competition Rules']];
+  const account: [string,string][] = user ? [['/dashboard','Dashboard'],['/notifications',`Notifications${unread?` (${unread})`:''}`],['/users/'+encodeURIComponent(user.username),'Profile']] : [['/login','Login'],['/register','Register'],['/forgot-password','Forgot Password']];
+  const renderLinks=(items:[string,string][])=>items.map(([to,label])=><NavLink key={to} end={to==='/'||to==='/admin'} to={to} className="dl-drawer-link" onClick={()=>setOpen(false)}>{label}</NavLink>);
+  return <>
+    <header className="dl-nav"><div className="dl-nav-inner">
+      <button ref={trigger} type="button" className="dl-menu-btn" aria-label="Open navigation menu" aria-expanded={open} aria-controls="strawlabs-menu" onClick={()=>setOpen(true)}><svg width="20" height="14" viewBox="0 0 20 14" fill="none" aria-hidden="true"><path d="M0 1h20M0 7h20M0 13h20" stroke="currentColor" strokeWidth="1.5"/></svg><span>MENU</span></button>
+      <Link to="/" className="dl-brand" aria-label="StrawLabs Home"><StrawLabsLogo size={46}/></Link>
+      <nav className="dl-nav-actions" aria-label="Primary actions"><NavLink to="/competitions" className="dl-hide-mobile">EVENTS</NavLink><NavLink to="/challenges">CHALLENGES</NavLink><NavLink to="/leaderboard">SCOREBOARD</NavLink>{user?<><NavLink to="/dashboard" className="dl-hide-mobile">DASHBOARD</NavLink><NavLink to="/notifications" className="dl-hide-mobile">ALERTS{unread?` (${unread})`:''}</NavLink><button type="button" className="dl-menu-btn dl-nav-logout" onClick={()=>void signOut()}>LOGOUT</button></>:<><Link to="/login">LOGIN</Link><Link to="/register">REGISTER</Link></>}</nav>
+    </div></header>
+    <dialog ref={dialog} id="strawlabs-menu" className="dl-drawer dl-drawer-dialog" aria-label="Navigation menu" onCancel={e=>{e.preventDefault();setOpen(false);}} onClose={()=>{setOpen(false);trigger.current?.focus();}} onClick={e=>{if(e.target===e.currentTarget){const r=e.currentTarget.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)setOpen(false);}}}>
+      <div className="dl-drawer-head"><Link to="/" aria-label="StrawLabs home" onClick={()=>setOpen(false)}><StrawLabsLogo size={42}/></Link><button type="button" className="dl-menu-btn" onClick={()=>setOpen(false)} aria-label="Close navigation menu">CLOSE ×</button></div>
+      <nav className="dl-drawer-links" aria-label="All navigation"><span className="dl-label">EXPLORE</span>{renderLinks(links)}<span className="dl-label">{user?user.username:'ACCOUNT'}</span>{renderLinks(account)}{adminLinks.length>0&&<><span className="dl-label">ADMINISTRATION</span>{renderLinks(adminLinks)}</>}{user&&<button type="button" className="dl-drawer-link dl-drawer-logout" onClick={()=>void signOut()}>Log out</button>}</nav>
+      <div className="dl-label dl-drawer-end">WHERE CURIOSITY MEETS EXPLOITATION</div>
+    </dialog>
+  </>;
 }

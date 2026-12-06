@@ -131,8 +131,20 @@ jobs:
             deploy/edge/stage7-security-hardening.sql
             deploy/edge/ci-security-boundary-test.sql
           retention-days: 7
+      - name: Validate competition experience and private support queues
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f deploy/edge/stage8-competition-experience.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f deploy/edge/ci-security-boundary-test.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f deploy/edge/ci-competition-experience-test.sql
+      - uses: actions/upload-artifact@v4
+        with:
+          name: strawlabs-competition-experience-sql
+          path: deploy/edge/stage8-competition-experience.sql
+          retention-days: 7
       - name: Build original frontend with migrated controls
         run: npm run build:shared && npm run build:web && test -s apps/web/dist/_headers
+      - name: Test competition import validation
+        run: npm exec -w apps/web -- vitest run src/components/BulkSoloImport.test.ts
       - uses: actions/upload-artifact@v4
         with:
           name: strawlabs-admin-content-sql

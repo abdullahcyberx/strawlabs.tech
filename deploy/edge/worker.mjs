@@ -133,7 +133,7 @@ async function adminCall(req,env,name,op,id='',data={}){
   const write=!['GET','HEAD'].includes(req.method);let csrf=null;
   if(write){origin(req);csrf=req.headers.get('X-CSRF-Token');if(!validToken(csrf))fail(403,'CSRF_INVALID','Invalid CSRF token.');}
   const args={p_hash:await hash(raw)};
-  if(name==='admin_challenge'||name==='admin_users'||name==='notifications_access'||name==='admin_settings'||name==='edge_admin_hint'||name==='edge_participant_hint'||name==='edge_attachment_access'||name==='edge_announcements'||name==='solo_admin'||name==='edge_pages'||name==='solo_ops')Object.assign(args,{p_csrf:csrf,p_op:op,p_id:id,p_data:data});
+  if(name==='admin_challenge'||name==='admin_users'||name==='notifications_access'||name==='admin_settings'||name==='edge_admin_hint'||name==='edge_participant_hint'||name==='edge_attachment_access'||name==='edge_announcements'||name==='solo_admin'||name==='edge_pages'||name==='solo_ops'||name==='competition_experience')Object.assign(args,{p_csrf:csrf,p_op:op,p_id:id,p_data:data});
   if(name==='admin_audit_list')args.p_data=data;
   return rpcResult(await rpc(env,name,args));
 }
@@ -281,6 +281,41 @@ async function participantRoutes(req,env,url){
  return null;
 }
 
+// Fixed operations; public recovery never checks account existence.
+async function experienceRoutes(req,env,url){
+ const p=url.pathname,m=req.method;
+ if(p==='/api/v1/auth/recovery-request'&&m==='POST'){
+  origin(req);const ip=req.headers.get('CF-Connecting-IP');if(!ip||ip.length>64)fail(400,'INVALID_CLIENT','Invalid client address');
+  const b=await body(req);if(typeof b.identifier!=='string'||typeof b.contact!=='string'||b.identifier.trim().length<3||b.identifier.length>254||b.contact.trim().length<3||b.contact.length>254)fail(400,'VALIDATION_ERROR','Invalid recovery request.');
+  return rpcResult(await rpc(env,'recovery_request_submit',{p_ip:await hash('recovery:'+ip),p_identifier:b.identifier.trim(),p_contact:b.contact.trim()}));
+ }
+ const bulk=p.match(/^\/api\/v1\/admin\/solo\/events\/(c[a-f0-9]{24})\/bulk-import$/);
+ if(bulk&&m==='POST'){
+  origin(req);const sess=await session(req,env);const csrf=req.headers.get('X-CSRF-Token');if(!secureEq(csrf,sess.csrfToken))fail(403,'CSRF_INVALID','Invalid CSRF token.');
+  if(!sess.user.roles.some(r=>['SUPER_ADMIN','PLATFORM_ADMIN'].includes(r))||!['competition:manage','challenge:edit','challenge:flag:configure'].every(p=>sess.user.permissions.includes(p)))fail(403,'FORBIDDEN','Event and challenge permissions required.');
+  const b=await body(req,180000);if(!Array.isArray(b.rows)||b.rows.length<1||b.rows.length>20)fail(400,'VALIDATION_ERROR','Import 1-20 challenges.');
+  const rows=[];
+  for(const r of b.rows){
+   if(!r||typeof r!=='object'||Array.isArray(r)||Object.keys(r).some(k=>!['title','description','category','difficulty','connectionInfo','initialPoints','minPoints','decay','scoring','bonus','maxAttempts','flagType','flagValue','visibility'].includes(k))||r.visibility!=='PRIVATE'||!['STATIC_EXACT','STATIC_CASE_INSENSITIVE'].includes(r.flagType)||typeof r.flagValue!=='string'||!r.flagValue.trim()||r.flagValue.trim().length>256||r.flagValue==='REPLACE_WITH_REAL_FLAG')fail(400,'VALIDATION_ERROR','Invalid private challenge row.');
+   const textOk=(v,min,max)=>typeof v==='string'&&v.trim().length>=min&&v.length<=max;
+   const numberOk=(v,min,max)=>Number.isInteger(v)&&v>=min&&v<=max;
+   if(!textOk(r.title,3,120)||!textOk(r.description,1,8000)||!textOk(r.category,1,48)||!textOk(r.connectionInfo,0,1000)||!['BEGINNER','EASY','MEDIUM','HARD','EXPERT'].includes(r.difficulty)||!['STATIC','DYNAMIC'].includes(r.scoring)||!numberOk(r.initialPoints,1,10000)||!numberOk(r.minPoints,1,r.initialPoints)||!numberOk(r.decay,1,10000)||!numberOk(r.bonus,0,10000)||!numberOk(r.maxAttempts,0,10000)||(r.scoring==='STATIC'&&r.minPoints!==r.initialPoints))fail(400,'VALIDATION_ERROR','Invalid challenge configuration.');
+   const [a,z]=await flagDigests(env,r.flagValue.trim());const {flagValue,...row}=r;rows.push({...row,digest:r.flagType==='STATIC_EXACT'?a:z});
+  }
+  return rpcResult(await rpc(env,'solo_bulk_import',{p_hash:await sessionHash(req),p_csrf:csrf,p_id:bulk[1],p_rows:rows}));
+ }
+ if(p==='/api/v1/admin/recovery'&&m==='GET')return adminCall(req,env,'competition_experience','recovery-list');
+ let x=p.match(/^\/api\/v1\/admin\/recovery\/(c[a-f0-9]{24})\/close$/);
+ if(x&&m==='POST')return adminCall(req,env,'competition_experience','recovery-close',x[1]);
+ x=p.match(/^\/api\/v1\/solo\/events\/([a-z0-9-]{1,64})\/(notices|my-issues|issue-create)$/);
+ if(x){if(m==='GET'&&x[2]==='notices')return rpcResult(await rpc(env,'competition_experience',{p_hash:null,p_csrf:null,p_op:'notices',p_id:x[1],p_data:{}}));
+ if(m==='GET'&&x[2]==='my-issues')return adminCall(req,env,'competition_experience','my-issues',x[1]);
+ if(m==='POST'&&x[2]==='issue-create'){const b=await checkedAdminBody(req,env);return adminCall(req,env,'competition_experience','issue-create',x[1],{challengeId:b.challengeId,message:b.message});}}
+ x=p.match(/^\/api\/v1\/admin\/solo\/events\/(c[a-f0-9]{24})\/(staff-list|notice-create|notice-withdraw|issue-close)$/);
+ if(x){if(m==='GET'&&x[2]==='staff-list')return adminCall(req,env,'competition_experience','staff-list',x[1]);if(m==='POST'&&x[2]!=='staff-list')return adminCall(req,env,'competition_experience',x[2],x[1],await checkedAdminBody(req,env));}
+ return null;
+}
+
 // Solo event API uses isolated event RPCs; never falls through to practice scoring.
 async function soloRoutes(req,env,url){
   const p=url.pathname,m=req.method;
@@ -389,6 +424,7 @@ async function handle(req,env){
     if(param(url,'type',12,'INDIVIDUAL')!=='INDIVIDUAL')fail(503,'STAGING_NOT_MIGRATED','Team scoring is not migrated yet.');
     return rpcResult(await rpc(env,'practice_board',{p_hash:await sessionHash(req),p_page:intParam(url,'page',1,10000),p_limit:intParam(url,'limit',25,100)}));
   }
+  const experience=await experienceRoutes(req,env,url);if(experience)return experience;
   const solo=await soloRoutes(req,env,url);if(solo)return solo;
   const participant=await participantRoutes(req,env,url);if(participant)return participant;
   const content=await contentRoutes(req,env,url);if(content)return content;

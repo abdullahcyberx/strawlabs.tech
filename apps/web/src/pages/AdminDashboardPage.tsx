@@ -122,6 +122,7 @@ export function AdminDashboardPage() {
 
           <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
             {user?.permissions.includes('competition:manage') && <LinkButton to="/admin/competitions">CTF EVENT MANAGEMENT</LinkButton>}
+            {user?.roles.includes('SUPER_ADMIN') && user.permissions.includes('user:manage') && <LinkButton to="/admin/recovery" variant="ghost">RECOVERY REQUESTS</LinkButton>}
             {user?.roles.includes('SUPER_ADMIN') && user.permissions.includes('admin:roles:assign') && (
               <LinkButton to="/admin/users/create-admin">CREATE ADMIN</LinkButton>
             )}
