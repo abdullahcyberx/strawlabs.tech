@@ -16,3 +16,12 @@ export function StrawLabsLogo({
     </span>
   );
 }
+
+export function StrawLabsWordmark({ className = '' }: { className?: string }) {
+  return (
+    <span className={`dl-wordmark dl-wordmark-brand ${className}`.trim()} aria-label="StrawLabs">
+      <span className="dl-wordmark-straw">STRAW</span>
+      <span className="dl-wordmark-labs">LABS</span>
+    </span>
+  );
+}

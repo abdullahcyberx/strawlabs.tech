@@ -11,6 +11,15 @@
   padding: 0;
   line-height: 0;
 }
+
+.dl-wordmark-brand {
+  font-family: var(--font-display);
+  font-weight: 400;
+  line-height: 0.88;
+  letter-spacing: 0.045em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
 .dl-logo-full { display: block; max-width: 100%; height: auto; object-fit: contain; }
 .dl-logo-compact { display: none; object-fit: contain; }
 .dl-logo-mark { display: block; max-width: 100%; height: auto; object-fit: contain; }

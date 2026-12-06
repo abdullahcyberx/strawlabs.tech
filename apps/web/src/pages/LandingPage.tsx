@@ -1,14 +1,13 @@
-import { LoadingIndicator } from '../components/ui/LoadingIndicator';
+﻿import { LoadingIndicator } from '../components/ui/LoadingIndicator';
 import { SoloEventCards } from '../components/SoloEvents';
 import { useEffect, useState } from 'react';
 import { LinkButton } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
 import { AkatsukiCloud } from '../components/ui/AkatsukiCloud';
-import { StrawLabsLogo } from '../components/ui/StrawLabsLogo';
+import { Sharingan } from '../components/ui/Sharingan';
 import { StatusBanner } from '../components/ui/StatusBanner';
 import { useAuth } from '../context/AuthContext';
 import { apiFetch } from '../lib/api';
-import { HeroNetwork } from '../components/ui/HeroNetwork';
 import './LandingPage.css';
 
 interface OverviewResponse {
@@ -73,13 +72,16 @@ export function LandingPage() {
           <AkatsukiCloud size={340} className="dl-landing-cloud dl-cloud-a" />
           <AkatsukiCloud size={230} className="dl-landing-cloud dl-cloud-b" />
           <AkatsukiCloud size={180} className="dl-landing-cloud dl-cloud-c" />
-          <span className="dl-landing-kanji">暁</span>
+          <span className="dl-landing-kanji">æš</span>
         </div>
 
         <div className="dl-container dl-landing-hero-inner">
           <div className="dl-landing-hero-copy">
             <h1 className="dl-landing-hero-title">
-              <StrawLabsLogo size={195} className="dl-brand-hero" />
+              <span className="dl-wordmark">
+                <span className="dl-wordmark-straw">STRAW</span>
+                <span className="dl-wordmark-labs">LABS</span>
+              </span>
             </h1>
 
             <p className="dl-landing-lede">
@@ -112,7 +114,7 @@ export function LandingPage() {
           </div>
 
           <div className="dl-landing-emblem" aria-hidden="true">
-            <HeroNetwork />
+            <Sharingan className="dl-landing-sharingan" />
           </div>
         </div>
 
@@ -195,3 +197,4 @@ export function LandingPage() {
     </>
   );
 }
+

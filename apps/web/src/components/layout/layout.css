@@ -54,17 +54,31 @@
 .dl-brand {
   display: inline-flex;
   align-items: center;
-  font-family: var(--font-display);
-  font-size: 30px;
-  line-height: 1;
-  letter-spacing: 4px;
-  text-transform: uppercase;
   color: var(--color-white);
-  text-shadow: 0 0 24px rgba(210, 31, 43, 0.22);
+  text-decoration: none;
 }
 
 .dl-brand:hover {
   color: var(--color-white);
+}
+
+.dl-brand-wordmark {
+  font-size: 34px;
+}
+
+.dl-brand-wordmark-drawer {
+  font-size: 30px;
+}
+
+.dl-brand-wordmark-footer {
+  font-size: 40px;
+}
+
+.dl-brand-footer {
+  display: inline-flex;
+  align-items: center;
+  margin-bottom: 10px;
+  text-decoration: none;
 }
 
 .dl-nav-actions {
