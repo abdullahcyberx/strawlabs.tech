@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { LinkButton } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
 import { AkatsukiCloud } from '../components/ui/AkatsukiCloud';
-import { ItachiSharingan } from '../components/ui/ItachiSharingan';
+import { Sharingan } from '../components/ui/Sharingan';
 import { StatusBanner } from '../components/ui/StatusBanner';
 import { useAuth } from '../context/AuthContext';
 import { apiFetch } from '../lib/api';
@@ -113,7 +113,7 @@ export function LandingPage() {
           </div>
 
           <div className="dl-landing-emblem" aria-hidden="true">
-            <ItachiSharingan className="dl-landing-eye" />
+            <Sharingan className="dl-landing-sharingan" />
           </div>
         </div>
 
