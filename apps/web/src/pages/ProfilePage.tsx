@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../components/ui/LoadingIndicator';
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { Card } from '../components/ui/Card';
@@ -44,7 +45,7 @@ export function ProfilePage() {
   if (loading) {
     return (
       <div className="dl-container dl-section">
-        <div className="dl-label">LOADING OPERATOR PROFILE...</div>
+        <LoadingIndicator label="Loading operator profile..." />
       </div>
     );
   }

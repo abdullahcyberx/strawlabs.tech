@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../components/ui/LoadingIndicator';
 import React, { useCallback, useEffect, useState } from 'react';
 import { AuditCategories } from '@strawlabs/shared';
 import { Button } from '../components/ui/Button';
@@ -176,7 +177,7 @@ export function AdminAuditLogsPage() {
 
         <div style={{ marginTop: '24px' }}>
           {loading ? (
-            <div className="dl-label">QUERYING AUDIT LEDGER...</div>
+            <LoadingIndicator label="Querying audit ledger..." />
           ) : logs.length === 0 ? (
             <EmptyState
               title="NO AUDIT RECORDS MATCH FILTERS"

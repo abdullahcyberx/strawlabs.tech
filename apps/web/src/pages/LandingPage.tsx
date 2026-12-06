@@ -1,12 +1,14 @@
+import { LoadingIndicator } from '../components/ui/LoadingIndicator';
 import { SoloEventCards } from '../components/SoloEvents';
 import { useEffect, useState } from 'react';
 import { LinkButton } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
 import { AkatsukiCloud } from '../components/ui/AkatsukiCloud';
-import { StrawLabsLogo, StrawLabsMark } from '../components/ui/StrawLabsLogo';
+import { StrawLabsLogo } from '../components/ui/StrawLabsLogo';
 import { StatusBanner } from '../components/ui/StatusBanner';
 import { useAuth } from '../context/AuthContext';
 import { apiFetch } from '../lib/api';
+import { HeroNetwork } from '../components/ui/HeroNetwork';
 import './LandingPage.css';
 
 interface OverviewResponse {
@@ -110,7 +112,7 @@ export function LandingPage() {
           </div>
 
           <div className="dl-landing-emblem" aria-hidden="true">
-            <StrawLabsMark size={340} className="dl-landing-brand-mark" />
+            <HeroNetwork />
           </div>
         </div>
 
@@ -136,7 +138,7 @@ export function LandingPage() {
             {statItems.map((item) => (
               <Card key={item.label} className="dl-landing-stat">
                 <div className="dl-label">{item.label}</div>
-                <div className="dl-landing-stat-value">{loading ? '—' : item.value}</div>
+                <div className="dl-landing-stat-value">{loading ? <LoadingIndicator label="Loading..." /> : item.value}</div>
                 <div className="dl-landing-stat-line" />
               </Card>
             ))}

@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../components/ui/LoadingIndicator';
 import { GlobalAnnouncements } from '../components/GlobalAnnouncements';
 import { useCallback, useEffect, useState } from 'react';
 import { Button, LinkButton } from '../components/ui/Button';
@@ -133,7 +134,7 @@ export function AdminDashboardPage() {
             <LinkButton to="/admin/pages" variant="ghost">
               MANAGE PAGES
             </LinkButton>
-            <Button type="button" variant="gold" disabled={loading} onClick={() => void load()}>
+            <Button type="button" variant="gold" loading={loading} disabled={loading} onClick={() => void load()}>
               {loading ? 'REFRESHING...' : 'REFRESH TELEMETRY'}
             </Button>
           </div>
@@ -143,7 +144,7 @@ export function AdminDashboardPage() {
         {user?.permissions.includes('announcement:publish') && <GlobalAnnouncements manage />}
 
         {loading && !data ? (
-          <div className="dl-label">QUERYING DATABASE TELEMETRY...</div>
+          <LoadingIndicator label="Querying database telemetry..." />
         ) : !data ? (
           <EmptyState
             title="TELEMETRY UNAVAILABLE"

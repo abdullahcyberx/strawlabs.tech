@@ -62,7 +62,7 @@ export function LoginPage() {
               onChange={(e) => setPassword(e.target.value)}
               required
             />
-            <Button type="submit" disabled={submitting} style={{ width: '100%', marginTop: '8px' }}>
+            <Button type="submit" loading={submitting} disabled={submitting} style={{ width: '100%', marginTop: '8px' }}>
               {submitting ? 'AUTHENTICATING...' : 'LOGIN'}
             </Button>
           </form>

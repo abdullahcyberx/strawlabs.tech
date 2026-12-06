@@ -1,0 +1,20 @@
+.dl-hero-network {
+  display: block;
+  width: min(100%, 440px);
+  height: auto;
+  margin-inline: auto;
+  overflow: visible;
+  pointer-events: none;
+}
+.dl-net-orbit { transform-origin: 210px 205px; animation: dl-network-orbit 34s linear infinite; }
+.dl-net-orbit-reverse { animation-duration: 24s; animation-direction: reverse; }
+.dl-net-node { animation: dl-network-pulse 4.8s ease-in-out infinite; }
+.dl-net-node-1 { animation-delay: -1.6s; }
+.dl-net-node-2 { animation-delay: -3.2s; }
+.dl-net-core { transform-origin: 210px 205px; animation: dl-network-breathe 6s ease-in-out infinite; }
+@keyframes dl-network-orbit { to { transform: rotate(360deg); } }
+@keyframes dl-network-pulse { 0%, 100% { opacity: .4; } 50% { opacity: 1; } }
+@keyframes dl-network-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.035); } }
+@media (max-width: 1024px) { .dl-hero-network { width: min(78%, 330px); } }
+@media (max-width: 520px) { .dl-hero-network { width: min(88%, 260px); } }
+@media (prefers-reduced-motion: reduce) { .dl-net-orbit, .dl-net-node, .dl-net-core { animation: none; } }

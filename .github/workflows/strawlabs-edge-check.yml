@@ -144,7 +144,7 @@ jobs:
       - name: Build original frontend with migrated controls
         run: npm run build:shared && npm run build:web && test -s apps/web/dist/_headers
       - name: Test competition import validation
-        run: npm exec -w apps/web -- vitest run src/components/BulkSoloImport.test.ts
+        run: npm exec -w apps/web -- vitest run src/components/BulkSoloImport.test.ts src/lib/apiActivity.test.ts
       - uses: actions/upload-artifact@v4
         with:
           name: strawlabs-admin-content-sql

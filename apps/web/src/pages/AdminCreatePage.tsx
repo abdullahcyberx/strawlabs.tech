@@ -54,7 +54,7 @@ export function AdminCreatePage() {
             <Input label="CONFIRM PASSWORD" type="password" autoComplete="new-password" value={confirm} onChange={e=>setConfirm(e.target.value)} required minLength={12} maxLength={72} disabled={busy} />
             <div className="dl-label">ROLE: PLATFORM_ADMIN (FIXED)</div>
             <div style={{display:'flex',gap:'8px',flexWrap:'wrap'}}>
-              <Button type="submit" disabled={busy}>{busy?'CREATING...':'CREATE ADMIN'}</Button>
+              <Button type="submit" loading={busy} disabled={busy}>{busy?'CREATING...':'CREATE ADMIN'}</Button>
               <LinkButton to="/admin/users" variant="ghost">MANAGE USERS</LinkButton>
             </div>
           </form>

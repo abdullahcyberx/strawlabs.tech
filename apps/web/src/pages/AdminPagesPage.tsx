@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../components/ui/LoadingIndicator';
 import { useCallback, useEffect, useState } from 'react';
 import { SafePageContent } from '../components/ui/SafePageContent';
 import { Button } from '../components/ui/Button';
@@ -121,7 +122,7 @@ export function AdminPagesPage() {
         <div className="dl-grid dl-grid-2" style={{ alignItems: 'start' }}>
           <Card>
             <h2 className="dl-feature-title" style={{ fontSize: '20px', marginBottom: '12px' }}>PAGES</h2><p>Built-in content: about, rules, faq. Optional content blocks: home, dashboard, events, challenges, scoreboard, contact. Other slugs appear at /pages/your-slug. Functional controls and security are not replaceable with HTML.</p>
-            {loading ? <div className="dl-label">LOADING...</div> : (
+            {loading ? <LoadingIndicator label="Loading..." /> : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                 {pages.map((p) => (
                   <button key={p.id} type="button" className="dl-badge" onClick={() => void openPage(p.id)} style={{ cursor: 'pointer', textAlign: 'left', justifyContent: 'space-between', display: 'flex', gap: '8px' }}>
@@ -150,7 +151,7 @@ export function AdminPagesPage() {
                 <span className="dl-label" style={{ color: 'var(--color-white)' }}>PUBLISHED</span>
               </label>
               <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                <Button type="submit" variant="gold" disabled={busy}>{busy ? 'SAVING...' : 'SAVE PAGE'}</Button>
+                <Button type="submit" variant="gold" loading={busy} disabled={busy}>{busy ? 'SAVING...' : 'SAVE PAGE'}</Button>
                 {form.id && <Button type="button" variant="ghost" disabled={busy} onClick={() => void deletePage()}>DELETE</Button>}
               </div>
             </form>

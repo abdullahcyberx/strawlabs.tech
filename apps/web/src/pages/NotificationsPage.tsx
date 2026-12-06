@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../components/ui/LoadingIndicator';
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Button } from '../components/ui/Button';
@@ -116,7 +117,7 @@ export function NotificationsPage() {
         {error && <StatusBanner kind="error" message={error} />}
 
         {loading ? (
-          <div className="dl-label">LOADING NOTIFICATIONS...</div>
+          <LoadingIndicator label="Loading notifications..." />
         ) : notifications.length === 0 ? (
           <EmptyState
             title="NO NOTIFICATIONS"
