@@ -1,49 +1,27 @@
+/* Shared brand: keep the approved dark navy wordmark readable on dark pages. */
 .dl-logo {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  color: var(--color-white);
+  max-width: 100%;
+  vertical-align: middle;
+  background: #f7f9fc;
+  border: 1px solid rgba(255, 255, 255, .72);
+  border-radius: 8px;
+  padding: 4px 8px;
+  line-height: 0;
 }
-
-.dl-logo-stacked {
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 10px;
-}
-
-.dl-logo-mark {
-  display: block;
-  flex: 0 0 auto;
-  filter: drop-shadow(0 0 14px rgba(210, 31, 43, 0.24));
-}
-
-.dl-logo-wordmark {
-  font-family: var(--font-ui);
-  font-size: 26px;
-  font-weight: 700;
-  line-height: 1;
-  letter-spacing: 0.4px;
-  text-transform: none;
-  white-space: nowrap;
-}
-
-.dl-wordmark-straw {
-  color: var(--color-white);
-}
-
-.dl-wordmark-labs {
-  color: var(--color-red-soft);
-  text-shadow: 0 0 18px rgba(210, 31, 43, 0.48);
-}
-
-.dl-logo-stacked .dl-logo-wordmark {
-  font-size: clamp(64px, 8.5vw, 112px);
-  line-height: 0.9;
-  letter-spacing: 0.5px;
-}
-
+.dl-logo-full { display: block; max-width: 100%; height: auto; object-fit: contain; }
+.dl-logo-compact { display: none; object-fit: contain; }
+.dl-logo-mark { display: block; max-width: 100%; height: auto; object-fit: contain; }
+.dl-logo-stacked { display: inline-flex; }
+.dl-brand-hero { padding: 14px 18px; border-radius: 14px; }
+.dl-brand-hero .dl-logo-full { width: 100%; max-width: 520px; }
+.dl-brand-auth { display: flex; justify-content: center; margin-bottom: 24px; }
+.dl-brand-footer { display: inline-flex; margin-bottom: 10px; }
+.dl-landing-brand-mark { width: min(74%, 340px); filter: drop-shadow(0 0 28px rgba(0, 147, 221, .24)); }
 @media (max-width: 768px) {
-  .dl-logo-stacked .dl-logo-wordmark {
-    font-size: clamp(54px, 14vw, 82px);
-  }
+  .dl-brand .dl-logo { background: transparent; border: 0; padding: 0; }
+  .dl-brand .dl-logo-full { display: none; }
+  .dl-brand .dl-logo-compact { display: block; }
+  .dl-landing-brand-mark { width: min(58%, 200px); }
 }

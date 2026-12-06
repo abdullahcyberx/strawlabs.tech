@@ -4,7 +4,7 @@ import { LinkButton } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
 import { EmptyState } from '../components/ui/EmptyState';
 import { AkatsukiCloud } from '../components/ui/AkatsukiCloud';
-import { Sharingan } from '../components/ui/Sharingan';
+import { StrawLabsLogo, StrawLabsMark } from '../components/ui/StrawLabsLogo';
 import { StatusBanner } from '../components/ui/StatusBanner';
 import { useAuth } from '../context/AuthContext';
 import { apiFetch } from '../lib/api';
@@ -80,7 +80,7 @@ export function LandingPage() {
         <div className="dl-container dl-landing-hero-inner">
           <div className="dl-landing-hero-copy">
             <h1 className="dl-landing-hero-title">
-              STRAW<span className="dl-brand-accent">LABS</span>
+              <StrawLabsLogo size={195} className="dl-brand-hero" />
             </h1>
 
             <p className="dl-landing-lede">
@@ -113,7 +113,7 @@ export function LandingPage() {
           </div>
 
           <div className="dl-landing-emblem" aria-hidden="true">
-            <Sharingan className="dl-landing-sharingan" />
+            <StrawLabsMark size={340} className="dl-landing-brand-mark" />
           </div>
         </div>
 

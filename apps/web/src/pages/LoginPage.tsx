@@ -1,3 +1,4 @@
+import { StrawLabsLogo } from '../components/ui/StrawLabsLogo';
 import React, { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Button } from '../components/ui/Button';
@@ -35,6 +36,7 @@ export function LoginPage() {
   return (
     <section className="dl-section" style={{ borderBottom: 'none' }}>
       <div className="dl-container" style={{ maxWidth: '520px' }}>
+        <div className="dl-brand-auth"><StrawLabsLogo size={64} /></div>
         <div className="dl-label">OPERATOR ACCESS</div>
         <h1 className="dl-section-title" style={{ marginBottom: '24px' }}>
           SIGN IN

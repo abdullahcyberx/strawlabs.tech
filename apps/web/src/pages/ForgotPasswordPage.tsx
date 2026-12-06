@@ -1,3 +1,4 @@
+import { StrawLabsLogo } from '../components/ui/StrawLabsLogo';
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Button } from '../components/ui/Button';
@@ -32,6 +33,7 @@ export function ForgotPasswordPage() {
   return (
     <section className="dl-section" style={{ borderBottom: 'none' }}>
       <div className="dl-container" style={{ maxWidth: '520px' }}>
+        <div className="dl-brand-auth"><StrawLabsLogo size={64} /></div>
         <div className="dl-label">CREDENTIAL RECOVERY</div>
         <h1 className="dl-section-title" style={{ marginBottom: '24px' }}>
           FORGOT PASSWORD

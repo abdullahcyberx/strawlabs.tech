@@ -1,3 +1,4 @@
+import { StrawLabsLogo } from '../components/ui/StrawLabsLogo';
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { registerSchema } from '@strawlabs/shared';
@@ -75,6 +76,7 @@ export function RegisterPage() {
   return (
     <section className="dl-section" style={{ borderBottom: 'none' }}>
       <div className="dl-container" style={{ maxWidth: '560px' }}>
+        <div className="dl-brand-auth"><StrawLabsLogo size={64} /></div>
         <div className="dl-label">NEW OPERATOR</div>
         <h1 className="dl-section-title" style={{ marginBottom: '24px' }}>
           REGISTER

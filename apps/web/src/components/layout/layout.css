@@ -171,3 +171,15 @@
     font-size: 11px;
   }
 }
+
+/* Keep the central brand and navigation usable at narrow viewport widths. */
+@media (max-width: 1100px) {
+  .dl-nav-actions .dl-hide-mobile { display: none; }
+  .dl-nav-actions { gap: 14px; }
+}
+@media (max-width: 600px) {
+  .dl-nav-inner { grid-template-columns: 1fr auto 1fr; gap: 8px; padding: 0 12px; }
+  .dl-nav-actions a[href="/challenges"], .dl-nav-actions a[href="/leaderboard"] { display: none; }
+  .dl-nav-actions { gap: 8px; font-size: 10px; letter-spacing: .5px; }
+  .dl-menu-btn { gap: 6px; font-size: 10px; }
+}

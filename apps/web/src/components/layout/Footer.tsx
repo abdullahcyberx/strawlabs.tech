@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { StrawLabsLogo } from '../ui/StrawLabsLogo';
 import './layout.css';
 
 export function Footer() {
@@ -17,7 +18,7 @@ export function Footer() {
           }}
         >
           <div>
-            <div style={{ letterSpacing: '2px', textTransform: 'uppercase' }}>STRAWLABS</div>
+            <Link to="/" className="dl-brand-footer" aria-label="StrawLabs Home"><StrawLabsLogo size={50} /></Link>
             <div className="dl-label">WHERE CURIOSITY MEETS EXPLOITATION</div>
           </div>
 

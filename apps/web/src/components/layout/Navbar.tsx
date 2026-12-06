@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { apiFetch } from '../../lib/api';
+import { StrawLabsLogo } from '../ui/StrawLabsLogo';
 import './layout.css';
 
 export function Navbar() {
@@ -61,9 +62,7 @@ export function Navbar() {
           </button>
 
           <Link to="/" className="dl-brand" aria-label="StrawLabs Home">
-            <span>
-              STRAW<span className="dl-brand-accent">LABS</span>
-            </span>
+            <StrawLabsLogo size={46} />
           </Link>
 
           <nav className="dl-nav-actions" aria-label="Primary actions">
@@ -120,7 +119,7 @@ export function Navbar() {
           <div className="dl-drawer" onClick={(e) => e.stopPropagation()}>
             <div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span className="dl-label">NAVIGATION</span>
+                <StrawLabsLogo size={42} />
                 <button
                   type="button"
                   onClick={() => setDrawerOpen(false)}
