@@ -8,6 +8,8 @@ on:
       - '.github/workflows/strawlabs-edge-check.yml'
       - 'apps/api/prisma/schema.prisma'
       - 'apps/web/src/**'
+      - '**/package.json'
+      - 'package-lock.json'
 permissions:
   contents: read
 jobs:
@@ -141,3 +143,7 @@ jobs:
           name: strawlabs-production-dependency-audit
           path: output/dependency-audit*
           retention-days: 7
+      - name: Enforce dependency security
+        run: npm audit --audit-level=low
+      - name: Run frontend security tests
+        run: npm exec -w apps/web -- vitest run src/components/ui/SafeMarkdown.security.test.ts
