@@ -5,8 +5,17 @@ const hex = bytes => [...new Uint8Array(bytes)].map(x => x.toString(16).padStart
 const token = () => hex(crypto.getRandomValues(new Uint8Array(32)));
 const hash = async s => hex(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)));
 const validToken = s => typeof s === 'string' && /^[a-f0-9]{64}$/.test(s);
+const API_SECURITY = {
+  'Cache-Control':'private, no-store',
+  'X-Content-Type-Options':'nosniff',
+  'Referrer-Policy':'no-referrer',
+  'X-Frame-Options':'DENY',
+  'Content-Security-Policy':"default-src 'none'; frame-ancestors 'none'; sandbox",
+  'Cross-Origin-Resource-Policy':'same-origin',
+  'Strict-Transport-Security':'max-age=31536000',
+};
 function json(data,status=200,headers={}) {
-  return Response.json(data,{status,headers:{'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer',...headers}});
+  return Response.json(data,{status,headers:{...API_SECURITY,...headers}});
 }
 class HttpError extends Error { constructor(status,code,message){super(message);this.status=status;this.code=code;} }
 const fail = (status,code,message) => {throw new HttpError(status,code,message);};
@@ -73,6 +82,7 @@ async function login(req,env){
   if(limit!==true)fail(429,'RATE_LIMITED','Too many login attempts. Try again later.');
   const target=await rpc(env,'login_target',{p_identifier:identifier});
   if(!target)fail(401,'UNAUTHORIZED','Invalid credentials');
+  if(typeof target.credentialEpoch!=='string'||!/^\d{1,19}$/.test(target.credentialEpoch))fail(503,'AUTH_UNAVAILABLE','Authentication temporarily unavailable.');
   const res=await supabaseFetch(config(env)+'/auth/v1/token?grant_type=password',{method:'POST',headers:{apikey:env.SUPABASE_PUBLISHABLE_KEY,'Content-Type':'application/json'},body:JSON.stringify({email:target.email,password})});
   if(res.status===429)fail(429,'RATE_LIMITED','Too many login attempts. Try again later.');
   if(res.status>=500)fail(503,'AUTH_UNAVAILABLE','Authentication temporarily unavailable.');
@@ -80,9 +90,7 @@ async function login(req,env){
   const auth=await upstreamJson(res);
   if(auth.user?.id!==target.authId||!auth.user?.email_confirmed_at)fail(401,'UNAUTHORIZED','Invalid credentials');
   const raw=token(),csrf=token();
-  const args={p_auth_id:target.authId,p_hash:await hash(raw),p_csrf:csrf};
-  // Old databases can still log in while the additive reset migration is being deployed.
-  const s=typeof target.credentialEpoch==='string'?await rpc(env,'session_create_guarded',{...args,p_epoch:target.credentialEpoch}):await rpc(env,'session_create',args);
+  const s=await rpc(env,'session_create_guarded',{p_auth_id:target.authId,p_hash:await hash(raw),p_csrf:csrf,p_epoch:target.credentialEpoch});
   if(!s)fail(401,'UNAUTHORIZED','Invalid credentials');
   return json(s,200,{'Set-Cookie':`${COOKIE}=${raw}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=${TTL}`});
 }
@@ -238,8 +246,17 @@ async function attachmentDownload(req,env,id,rpcName='edge_attachment_access'){
   if(!safeStorageKey(result?.storageKey)||!(rpcName==='solo_ops'?safeOpaqueName(result.originalName):safeName(result.originalName))||!Number.isInteger(result.sizeBytes)||result.sizeBytes<1||result.sizeBytes>ATTACHMENT_MAX)fail(503,'STORAGE_UNAVAILABLE','Invalid attachment metadata.');
   const response=await supabaseFetch(config(env)+'/storage/v1/object/authenticated/'+BUCKET+'/'+result.storageKey,{method:'GET',headers:{apikey:env.SUPABASE_SECRET_KEY}});
   if(!response.ok||!response.body)fail(503,'STORAGE_UNAVAILABLE','Attachment is unavailable.');
-  const len=response.headers.get('Content-Length');if(len!==null&&Number(len)!==result.sizeBytes)fail(503,'STORAGE_UNAVAILABLE','Attachment size mismatch.');
-  return new Response(response.body,{headers:{'Content-Type':'application/octet-stream','Content-Disposition':`attachment; filename="${result.originalName}"`,'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':'sandbox','Referrer-Policy':'no-referrer'}});
+  const len=response.headers.get('Content-Length');
+  if(len!==null&&(!/^\d+$/.test(len)||Number(len)!==result.sizeBytes)){
+    void response.body.cancel().catch(()=>{});
+    fail(503,'STORAGE_UNAVAILABLE','Attachment size mismatch.');
+  }
+  // Validate actual bytes even if upstream omits or misreports Content-Length.
+  // Files are bounded to 2 MiB; never stream unexpected excess data to a browser.
+  let bytes;
+  try{bytes=await readBounded(response,result.sizeBytes);}catch{fail(503,'STORAGE_UNAVAILABLE','Attachment size mismatch.');}
+  if(bytes.byteLength!==result.sizeBytes)fail(503,'STORAGE_UNAVAILABLE','Attachment size mismatch.');
+  return new Response(bytes,{headers:{...API_SECURITY,'Content-Type':'application/octet-stream','Content-Disposition':`attachment; filename="${result.originalName}"`}});
 }
 async function contentRoutes(req,env,url){
   const p=url.pathname,m=req.method;

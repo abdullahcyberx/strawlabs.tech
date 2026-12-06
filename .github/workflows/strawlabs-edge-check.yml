@@ -7,6 +7,7 @@ on:
       - 'wrangler.edge.jsonc'
       - '.github/workflows/strawlabs-edge-check.yml'
       - 'apps/api/prisma/schema.prisma'
+      - 'apps/web/public/**'
       - 'apps/web/src/**'
       - '**/package.json'
       - 'package-lock.json'
@@ -118,8 +119,20 @@ jobs:
             deploy/edge/stage5-solo-operations.sql
             deploy/edge/stage6-password-reset.sql
           retention-days: 7
+      - name: Validate hardened database security boundaries
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f deploy/edge/stage7-security-hardening.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f deploy/edge/ci-security-boundary-test.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f deploy/edge/ci-guarded-session-test.sql
+      - uses: actions/upload-artifact@v4
+        with:
+          name: strawlabs-security-hardening-sql
+          path: |
+            deploy/edge/stage7-security-hardening.sql
+            deploy/edge/ci-security-boundary-test.sql
+          retention-days: 7
       - name: Build original frontend with migrated controls
-        run: npm run build:shared && npm run build:web
+        run: npm run build:shared && npm run build:web && test -s apps/web/dist/_headers
       - uses: actions/upload-artifact@v4
         with:
           name: strawlabs-admin-content-sql
