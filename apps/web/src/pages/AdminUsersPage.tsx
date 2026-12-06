@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { AccountStatuses, RoleNames } from '@strawlabs/shared';
-import { Button } from '../components/ui/Button';
+import { Button, LinkButton } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
 import { EmptyState } from '../components/ui/EmptyState';
 import { Input } from '../components/ui/Input';
@@ -200,6 +200,11 @@ export function AdminUsersPage() {
           USER &amp; ROLE MANAGEMENT
         </h1>
 
+        {canAssignRoles && canManageUsers && (
+          <div style={{ marginBottom: '16px' }}>
+            <LinkButton to="/admin/users/create-admin">CREATE ADMIN</LinkButton>
+          </div>
+        )}
         {error && <StatusBanner kind="error" message={error} />}
         {notice && <StatusBanner kind="success" message={notice} />}
 

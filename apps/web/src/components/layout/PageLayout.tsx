@@ -1,10 +1,15 @@
 import React from 'react';
+import { useLocation } from 'react-router-dom';
+import { LinkButton } from '../ui/Button';
 import { MouseEffects } from '../effects/MouseEffects';
 import { AkatsukiCloud } from '../ui/AkatsukiCloud';
 import { Footer } from './Footer';
 import { Navbar } from './Navbar';
 
 export function PageLayout({ children }: { children: React.ReactNode }) {
+  const { pathname } = useLocation();
+  const isAdmin = /^\/admin(?:\/|$)/.test(pathname);
+  const isAdminHome = /^\/admin\/?$/.test(pathname);
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: 'transparent', position: 'relative', zIndex: 1 }}>
       <div
@@ -28,7 +33,16 @@ export function PageLayout({ children }: { children: React.ReactNode }) {
       `}</style>
       <MouseEffects />
       <Navbar />
-      <main style={{ flex: 1, position: 'relative', zIndex: 1 }}>{children}</main>
+      <main style={{ flex: 1, position: 'relative', zIndex: 1 }}>
+        {isAdmin && (
+          <div className="dl-container" style={{ paddingTop: '20px' }}>
+            <LinkButton to={isAdminHome ? '/dashboard' : '/admin'} variant="ghost">
+              ← {isAdminHome ? 'BACK TO DASHBOARD' : 'BACK TO ADMIN DASHBOARD'}
+            </LinkButton>
+          </div>
+        )}
+        {children}
+      </main>
       <Footer />
     </div>
   );

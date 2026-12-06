@@ -122,6 +122,10 @@ export function AdminDashboardPage() {
 
           <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
             <span className="dl-label">COMPETITIONS — MIGRATION PENDING</span>
+            {user?.roles.includes('SUPER_ADMIN') && user.permissions.includes('admin:roles:assign') && (
+              <LinkButton to="/admin/users/create-admin">CREATE ADMIN</LinkButton>
+            )}
+            <LinkButton to="/admin/users" variant="ghost">MANAGE USERS</LinkButton>
             <LinkButton to="/admin/challenges" variant="ghost">
               MANAGE CHALLENGES
             </LinkButton>

@@ -9,6 +9,7 @@ import { AdminAuditLogsPage } from './pages/AdminAuditLogsPage';
 import { AdminDashboardPage } from './pages/AdminDashboardPage';
 import { AdminPagesPage } from './pages/AdminPagesPage';
 import { AdminSettingsPage } from './pages/AdminSettingsPage';
+import { AdminCreatePage } from './pages/AdminCreatePage';
 import { AdminUsersPage } from './pages/AdminUsersPage';
 import { ChallengeDetailPage } from './pages/ChallengeDetailPage';
 import { ChallengeManagePage } from './pages/ChallengeManagePage';
@@ -92,6 +93,7 @@ export function App() {
                 </ProtectedRoute>
               }
             />
+            <Route path="/admin/users/create-admin" element={<ProtectedRoute><AdminCreatePage /></ProtectedRoute>} />
             <Route
               path="/admin/users"
               element={

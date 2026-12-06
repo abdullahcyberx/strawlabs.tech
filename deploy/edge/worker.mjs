@@ -141,6 +141,29 @@ async function checkedAdminBody(req,env,flagMode=false){
   }
   return b;
 }
+// New administrators must be separate accounts; no client-supplied role is accepted.
+async function createAdmin(req,env){
+  origin(req);
+  const s=await session(req,env),csrf=req.headers.get('X-CSRF-Token');
+  if(!secureEq(csrf,s.csrfToken))fail(403,'CSRF_INVALID','Invalid CSRF token.');
+  if(!s.user.roles.includes('SUPER_ADMIN')||!s.user.permissions.includes('admin:roles:assign')||!s.user.permissions.includes('user:manage'))fail(403,'FORBIDDEN','Super administrator required.');
+  const b=await body(req);
+  const username=b.username,displayName=typeof b.displayName==='string'?b.displayName.trim():'',email=typeof b.email==='string'?b.email.trim().toLowerCase():'',password=b.password;
+  if(Object.keys(b).some(k=>!['username','displayName','email','password'].includes(k))||typeof username!=='string'||!/^[a-zA-Z0-9_]{3,24}$/.test(username)||displayName.length<2||displayName.length>48||email.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||typeof password!=='string'||password.length<12||new TextEncoder().encode(password).length>72)fail(400,'VALIDATION_ERROR','Invalid administrator details. Use a password of at least 12 characters and at most 72 UTF-8 bytes.');
+  const id=crypto.randomUUID();
+  const ready=await rpc(env,'admin_create_prepare',{p_hash:await hash(cookie(req)),p_csrf:csrf,p_auth_id:id,p_username:username,p_display:displayName,p_email:email});
+  if(ready?.error)return rpcResult(ready);
+  if(ready?.ready!==true)fail(503,'ADMIN_CREATE_UNAVAILABLE','Administrator creation unavailable.');
+  const res=await supabaseFetch(config(env)+'/auth/v1/admin/users',{method:'POST',headers:{apikey:env.SUPABASE_SECRET_KEY,'Content-Type':'application/json'},body:JSON.stringify({id,email,password,email_confirm:true})});
+  if(res.status===429)fail(429,'RATE_LIMITED','Try again later.');
+  if([400,409,422].includes(res.status)){const e=await upstreamJson(res);if(['email_exists','user_already_exists'].includes(e?.error_code||e?.code))fail(409,'ACCOUNT_EXISTS','Username or email is already registered.');if(['weak_password','validation_failed'].includes(e?.error_code||e?.code))fail(400,'VALIDATION_ERROR','Email or password did not meet the authentication requirements.');}
+  if(!res.ok)fail(503,'ADMIN_CREATE_UNAVAILABLE','Administrator creation unavailable. Check Manage Users before retrying.');
+  const a=await upstreamJson(res);
+  if(a.id!==id||!a.email_confirmed_at)fail(503,'ADMIN_CREATE_UNAVAILABLE','Administrator creation could not be confirmed. Check Manage Users.');
+  const target=await rpc(env,'login_target',{p_identifier:email});
+  if(target?.authId!==id)fail(503,'ADMIN_CREATE_UNAVAILABLE','Administrator creation could not be confirmed. Check Manage Users.');
+  return json({created:true,username,role:'PLATFORM_ADMIN'},201);
+}
 async function adminRoutes(req,env,url){
   const p=url.pathname,m=req.method;
   if(p==='/api/v1/admin/settings'&&m==='GET')return adminCall(req,env,'admin_settings','get');
@@ -161,6 +184,7 @@ async function adminRoutes(req,env,url){
     const op=(!match[2]&&m==='PATCH')?'edit':(!match[2]&&m==='DELETE')?'delete':(match[2]==='transition'&&m==='POST')?'transition':(match[2]==='flag'&&['POST','PUT'].includes(m))?'flag':null;
     if(op)return adminCall(req,env,'admin_challenge',op,match[1],op==='delete'?{}:await checkedAdminBody(req,env,op==='flag'));
   }
+  if(m==='POST'&&p==='/api/v1/admin/users/create-admin')return createAdmin(req,env);
   if(m==='GET'&&p==='/api/v1/admin/users')return adminCall(req,env,'admin_users','list','',{page:intParam(url,'page',1,10000),limit:intParam(url,'limit',20,50),search:param(url,'search',120),status:param(url,'status',20),role:param(url,'role',32)});
   match=p.match(/^\/api\/v1\/admin\/users\/([a-zA-Z0-9_-]{1,64})(?:\/(roles|suspend|ban|restore)(?:\/([A-Z_]{1,32}))?)?$/);
   if(match){const [,id,action,role]=match;
