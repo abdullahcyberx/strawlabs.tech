@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../components/ui/LoadingIndicator';
 import { SafePageContent } from '../components/ui/SafePageContent';
 import { useEffect, useState } from 'react';
 import { LinkButton } from '../components/ui/Button';
@@ -59,7 +60,7 @@ export function RulesPage() {
             ))}
           </div>
         ) : (
-          <div className="dl-label">LOADING...</div>
+          <LoadingIndicator label="Loading..." />
         )}
 
         <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', marginTop: '32px' }}>

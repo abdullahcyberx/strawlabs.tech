@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../components/ui/LoadingIndicator';
 import { SoloEventCards } from '../components/SoloEvents';
 import { GlobalAnnouncements } from '../components/GlobalAnnouncements';
 import { useEffect, useState } from 'react';
@@ -81,19 +82,19 @@ export function DashboardPage() {
           <Card>
             <div className="dl-label">PRACTICE POINTS</div>
             <div className="dl-display-2" style={{ color: 'var(--color-gold)', marginTop: '8px' }}>
-              {loading ? '—' : summary?.totalPoints ?? 0}
+              {loading ? <LoadingIndicator /> : summary?.totalPoints ?? 0}
             </div>
           </Card>
           <Card>
             <div className="dl-label">PRACTICE SOLVES</div>
             <div className="dl-display-2" style={{ marginTop: '8px' }}>
-              {loading ? '—' : summary?.solvedChallenges ?? 0}
+              {loading ? <LoadingIndicator /> : summary?.solvedChallenges ?? 0}
             </div>
           </Card>
           <Card>
             <div className="dl-label">UNREAD NOTIFICATIONS</div>
             <div className="dl-display-2" style={{ marginTop: '8px' }}>
-              {loading ? '—' : summary?.unreadNotifications ?? 0}
+              {loading ? <LoadingIndicator /> : summary?.unreadNotifications ?? 0}
             </div>
           </Card>
         </div>

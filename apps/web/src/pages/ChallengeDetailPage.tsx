@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../components/ui/LoadingIndicator';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Button, LinkButton } from '../components/ui/Button';
@@ -64,6 +65,7 @@ export function ChallengeDetailPage() {
   const [flagInput, setFlagInput] = useState('');
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [activeAction, setActiveAction] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
   const [hintsData, setHintsData] = useState<HintsResponse | null>(null);
@@ -104,6 +106,7 @@ export function ChallengeDetailPage() {
     e.preventDefault();
     if (!challenge) return;
     setSubmitting(true);
+    setActiveAction('flag');
     setFeedback(null);
     try {
       const res = await apiFetch<{
@@ -128,12 +131,14 @@ export function ChallengeDetailPage() {
       });
     } finally {
       setSubmitting(false);
+      setActiveAction('');
     }
   }
 
   async function handleUnlockHint(hintId: string) {
     if (!challenge) return;
     setSubmitting(true);
+    setActiveAction('hint:'+hintId);
     setFeedback(null);
     try {
       const res = await apiFetch<{ hint: { title: string; costApplied: number } }>(
@@ -152,13 +157,14 @@ export function ChallengeDetailPage() {
       });
     } finally {
       setSubmitting(false);
+      setActiveAction('');
     }
   }
 
   if (loading) {
     return (
       <div className="dl-container dl-section">
-        <div className="dl-label">LOADING CHALLENGE BRIEF...</div>
+        <LoadingIndicator label="Loading challenge brief..." />
       </div>
     );
   }
@@ -298,6 +304,7 @@ export function ChallengeDetailPage() {
                         <Button
                           type="button"
                           variant="ghost"
+                          loading={submitting && activeAction === 'hint:'+h.id}
                           disabled={!h.prerequisiteMet || submitting}
                           onClick={() => void handleUnlockHint(h.id)}
                         >
@@ -347,8 +354,8 @@ export function ChallengeDetailPage() {
                   onChange={(e) => setFlagInput(e.target.value)}
                   required
                 />
-                <Button type="submit" disabled={submitting} style={{ width: '100%' }}>
-                  {submitting ? 'VALIDATING SERVER-SIDE...' : 'SUBMIT FLAG'}
+                <Button type="submit" loading={submitting && activeAction === 'flag'} disabled={submitting} style={{ width: '100%' }}>
+                  {submitting && activeAction === 'flag' ? 'VALIDATING SERVER-SIDE...' : 'SUBMIT FLAG'}
                 </Button>
               </form>
             )}

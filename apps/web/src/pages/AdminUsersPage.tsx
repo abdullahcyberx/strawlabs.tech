@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../components/ui/LoadingIndicator';
 import { useCallback, useEffect, useState } from 'react';
 import { AccountStatuses, RoleNames } from '@strawlabs/shared';
 import { Button, LinkButton } from '../components/ui/Button';
@@ -268,7 +269,7 @@ export function AdminUsersPage() {
 
         <div style={{ marginTop: '24px' }}>
           {loading ? (
-            <div className="dl-label">LOADING USERS...</div>
+            <LoadingIndicator label="Loading users..." />
           ) : users.length === 0 ? (
             <EmptyState
               title="NO USERS MATCH FILTERS"

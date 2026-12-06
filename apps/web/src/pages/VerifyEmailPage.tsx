@@ -66,7 +66,7 @@ export function VerifyEmailPage() {
                 onChange={(e) => setToken(e.target.value)}
                 required
               />
-              <Button type="submit" disabled={status === 'loading'} style={{ width: '100%' }}>
+              <Button type="submit" loading={status === 'loading'} disabled={status === 'loading'} style={{ width: '100%' }}>
                 {status === 'loading' ? 'VERIFYING...' : 'VERIFY TOKEN'}
               </Button>
             </form>

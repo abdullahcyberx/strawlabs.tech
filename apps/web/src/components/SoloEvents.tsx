@@ -1,3 +1,4 @@
+import { LoadingIndicator } from './ui/LoadingIndicator';
 import { useEffect, useState } from 'react';
 import { LinkButton } from './ui/Button';
 import { Card } from './ui/Card';
@@ -53,7 +54,7 @@ export function SoloCountdown({event,clock,link=true}:{event:SoloEvent;clock:Eve
 export function SoloEventCards({all=false}:{all?:boolean}) {
   const {data,error}=useSoloList();
   if(error&&!data)return <StatusBanner kind="info" message={error}/>;
-  if(!data)return <div className="dl-label">LOADING EVENT SCHEDULE...</div>;
+  if(!data)return <LoadingIndicator label="Loading event schedule..." />;
   const now=Date.parse(data.clock.serverNow);
   const events=all?data.events:data.events.filter(e=>['UPCOMING','LIVE'].includes(eventPhase(e,now))).sort((a,b)=>Date.parse(a.startsAt)-Date.parse(b.startsAt)).slice(0,1);
   return events.length?<div className="solo-stack">{error&&<StatusBanner kind="info" message={error}/>} {events.map(e=><SoloCountdown key={e.id} event={e} clock={data.clock}/>)}</div>:<Card><div className="dl-label">NO UPCOMING CTF EVENTS</div><p>New events will appear here when published.</p></Card>;

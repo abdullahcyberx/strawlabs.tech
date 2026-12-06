@@ -1,3 +1,4 @@
+import { LoadingIndicator } from './LoadingIndicator';
 import { useEffect, useState } from 'react';
 import { apiFetch, ApiClientError } from '../../lib/api';
 import { Card } from './Card';
@@ -7,7 +8,7 @@ interface Page { title:string; content:string; contentFormat?:string }
 export function PageContentBlock({ slug, standalone=false }: { slug:string; standalone?:boolean }) {
  const [result,setResult]=useState<{slug:string;page:Page|null;error:string}|null>(null);
  useEffect(()=>{let active=true;const controller=new AbortController();apiFetch<{page:Page}>('/api/v1/pages/'+encodeURIComponent(slug),{signal:controller.signal}).then(r=>{if(active)setResult({slug,page:r.page,error:''});}).catch(e=>{if(active)setResult({slug,page:null,error:e instanceof ApiClientError&&e.status===404?'Page not found.':'Page temporarily unavailable.'});});return()=>{active=false;controller.abort();};},[slug]);
- if(result?.slug!==slug)return standalone?<p>Loading page...</p>:null;
+ if(result?.slug!==slug)return standalone?<LoadingIndicator label="Loading page..." />:null;
  if(!result.page)return standalone?<section className="dl-section"><div className="dl-container">{result.error}</div></section>:null;
  return <section className="dl-section"><div className="dl-container"><Card><h2 className="dl-feature-title">{result.page.title}</h2><SafePageContent content={result.page.content} format={result.page.contentFormat}/></Card></div></section>;
 }

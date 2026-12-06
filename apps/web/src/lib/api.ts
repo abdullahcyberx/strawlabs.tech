@@ -1,3 +1,5 @@
+import { beginActivity } from './requestActivity';
+
 export interface ApiErrorPayload {
   error?: {
     code?: string;
@@ -43,27 +45,32 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
     headers.set('X-CSRF-Token', inMemoryCsrfToken);
   }
 
-  const response = await fetch(path, {
-    ...init,
-    method,
-    headers,
-    credentials: 'include',
-  });
+  const finish = beginActivity();
+  try {
+    const response = await fetch(path, {
+      ...init,
+      method,
+      headers,
+      credentials: 'include',
+    });
 
-  if (!response.ok) {
-    let payload: ApiErrorPayload = {};
-    try {
-      payload = (await response.json()) as ApiErrorPayload;
-    } catch {
-      // Non-JSON error fallback
+    if (!response.ok) {
+      let payload: ApiErrorPayload = {};
+      try {
+        payload = (await response.json()) as ApiErrorPayload;
+      } catch {
+        // Non-JSON error fallback
+      }
+      throw new ApiClientError(
+        response.status,
+        payload.error?.code ?? 'REQUEST_FAILED',
+        payload.error?.message ?? `Request failed (${response.status})`,
+        payload.error?.issues,
+      );
     }
-    throw new ApiClientError(
-      response.status,
-      payload.error?.code ?? 'REQUEST_FAILED',
-      payload.error?.message ?? `Request failed (${response.status})`,
-      payload.error?.issues,
-    );
-  }
 
-  return (await response.json()) as T;
+    return (await response.json()) as T;
+  } finally {
+    finish();
+  }
 }

@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../components/ui/LoadingIndicator';
 import { useCallback, useEffect, useState } from 'react';
 import { Button, LinkButton } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
@@ -344,7 +345,7 @@ export function LeaderboardPage() {
 
         {/* Standings Table */}
         {loading ? (
-          <div className="dl-label">COMPUTING STANDINGS...</div>
+          <LoadingIndicator label="Computing standings..." />
         ) : !data || data.entries.length === 0 ? (
           <EmptyState
             title="NO RANKED SOLVES RECORDED"

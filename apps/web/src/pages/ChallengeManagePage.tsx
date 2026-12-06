@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../components/ui/LoadingIndicator';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Difficulties, FlagTypes } from '@strawlabs/shared';
 import { Button } from '../components/ui/Button';
@@ -379,7 +380,7 @@ export function ChallengeManagePage() {
                 error={fieldErrors.flagConfig || fieldErrors.flagValue}
               />
 
-              <Button type="submit" disabled={busy} style={{ width: '100%' }}>
+              <Button type="submit" loading={busy} disabled={busy} style={{ width: '100%' }}>
                 {busy ? 'SAVING...' : 'CREATE CHALLENGE (DRAFT)'}
               </Button>
             </form>
@@ -390,7 +391,7 @@ export function ChallengeManagePage() {
               MANAGED CHALLENGES
             </h2>
             {loading ? (
-              <div className="dl-label">LOADING...</div>
+              <LoadingIndicator label="Loading..." />
             ) : rows.length === 0 ? (
               <EmptyState
                 title="NO CHALLENGES CREATED"

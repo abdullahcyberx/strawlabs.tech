@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../components/ui/LoadingIndicator';
 import { SafePageContent } from '../components/ui/SafePageContent';
 import { useEffect, useState } from 'react';
 import { Card } from '../components/ui/Card';
@@ -44,7 +45,7 @@ export function FaqPage() {
           {cms?.title?.trim() || 'FAQ'}
         </h1>
         <Card>
-          {cms?.content ? <SafePageContent content={cms.content} format={cms.contentFormat} /> : loaded ? <SafeMarkdown content={DEFAULT_FAQ} /> : <div className="dl-label">LOADING...</div>}
+          {cms?.content ? <SafePageContent content={cms.content} format={cms.contentFormat} /> : loaded ? <SafeMarkdown content={DEFAULT_FAQ} /> : <LoadingIndicator label="Loading..." />}
         </Card>
       </div>
     </section>
