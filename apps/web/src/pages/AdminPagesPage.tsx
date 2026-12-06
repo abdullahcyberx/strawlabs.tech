@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { SafePageContent } from '../components/ui/SafePageContent';
 import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
 import { Input } from '../components/ui/Input';
@@ -13,14 +14,15 @@ interface SitePageItem {
   isPublished: boolean;
   sortOrder: number;
   updatedAt: string;
+  contentFormat?: string;
   updatedBy?: { username: string } | null;
 }
 
-const EMPTY_FORM = { id: '', slug: '', title: '', content: '', isPublished: true, sortOrder: 0 };
+const EMPTY_FORM = { id: '', slug: '', title: '', content: '', contentFormat: 'MARKDOWN', isPublished: true, sortOrder: 0 };
 
 export function AdminPagesPage() {
   const { user } = useAuth();
-  const canManage = Boolean(user?.permissions.includes('platform:settings:manage'));
+  const canManage = Boolean(user?.roles.includes('SUPER_ADMIN')&&user.permissions.includes('platform:settings:manage'));
   const [pages, setPages] = useState<SitePageItem[]>([]);
   const [form, setForm] = useState(EMPTY_FORM);
   const [loading, setLoading] = useState(true);
@@ -53,6 +55,7 @@ export function AdminPagesPage() {
         slug: res.page.slug,
         title: res.page.title,
         content: res.page.content,
+        contentFormat: res.page.contentFormat||'MARKDOWN',
         isPublished: res.page.isPublished,
         sortOrder: res.page.sortOrder,
       });
@@ -68,13 +71,13 @@ export function AdminPagesPage() {
       if (form.id) {
         await apiFetch(`/api/v1/admin/pages/${form.id}`, {
           method: 'PATCH',
-          body: JSON.stringify({ title: form.title, content: form.content, isPublished: form.isPublished, sortOrder: Number(form.sortOrder) }),
+          body: JSON.stringify({ title: form.title, content: form.content, contentFormat: form.contentFormat, isPublished: form.isPublished, sortOrder: Number(form.sortOrder) }),
         });
         setNotice('Page updated.');
       } else {
         await apiFetch('/api/v1/admin/pages', {
           method: 'POST',
-          body: JSON.stringify({ slug: form.slug, title: form.title, content: form.content, isPublished: form.isPublished, sortOrder: Number(form.sortOrder) }),
+          body: JSON.stringify({ slug: form.slug, title: form.title, content: form.content, contentFormat: form.contentFormat, isPublished: form.isPublished, sortOrder: Number(form.sortOrder) }),
         });
         setNotice('Page created.');
       }
@@ -117,7 +120,7 @@ export function AdminPagesPage() {
 
         <div className="dl-grid dl-grid-2" style={{ alignItems: 'start' }}>
           <Card>
-            <h2 className="dl-feature-title" style={{ fontSize: '20px', marginBottom: '12px' }}>PAGES</h2>
+            <h2 className="dl-feature-title" style={{ fontSize: '20px', marginBottom: '12px' }}>PAGES</h2><p>Built-in content: about, rules, faq. Optional content blocks: home, dashboard, events, challenges, scoreboard, contact. Other slugs appear at /pages/your-slug. Functional controls and security are not replaceable with HTML.</p>
             {loading ? <div className="dl-label">LOADING...</div> : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                 {pages.map((p) => (
@@ -127,7 +130,7 @@ export function AdminPagesPage() {
                   </button>
                 ))}
                 {pages.length === 0 && <div className="dl-label">No pages yet. Create rules/about/faq.</div>}
-                <Button type="button" variant="ghost" onClick={() => setForm(EMPTY_FORM)}>NEW PAGE</Button>
+                <Button type="button" variant="ghost" onClick={() => setForm(EMPTY_FORM)}>NEW PAGE</Button>{['home','dashboard','events','challenges','scoreboard','contact'].filter(slug=>!pages.some(p=>p.slug===slug)).map(slug=><Button key={slug} type="button" variant="ghost" onClick={()=>setForm({...EMPTY_FORM,slug,title:slug.charAt(0).toUpperCase()+slug.slice(1)})}>ADD {slug.toUpperCase()} CONTENT</Button>)}
               </div>
             )}
           </Card>
@@ -138,10 +141,10 @@ export function AdminPagesPage() {
               <Input label="SLUG (e.g. rules, about, faq)" value={form.slug} onChange={(e) => setForm({ ...form, slug: e.target.value })} disabled={Boolean(form.id)} />
               <Input label="TITLE" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
               <div className="dl-field">
-                <label className="dl-label">CONTENT (MARKDOWN)</label>
-                <textarea className="dl-input" style={{ minHeight: '260px', fontFamily: 'monospace' }} value={form.content} onChange={(e) => setForm({ ...form, content: e.target.value })} />
+                <label className="dl-label">CONTENT FORMAT<select className="dl-input" value={form.contentFormat} onChange={e=>setForm({...form,contentFormat:e.target.value})}><option value="MARKDOWN">Markdown</option><option value="HTML">HTML code (safe content)</option></select></label><p>HTML supports headings, paragraphs, lists, tables and code. Scripts, styles, links, images and form controls are not rendered.</p>
+                <textarea className="dl-input" style={{ minHeight: '260px', fontFamily: 'monospace' }} value={form.content} maxLength={16000} onChange={(e) => setForm({ ...form, content: e.target.value })} />
               </div>
-              <Input label="SORT ORDER" type="number" value={String(form.sortOrder)} onChange={(e) => setForm({ ...form, sortOrder: Number(e.target.value || 0) })} />
+              <h3 className="dl-feature-title">LIVE PREVIEW</h3><Card><SafePageContent content={form.content} format={form.contentFormat}/></Card><Input label="SORT ORDER" type="number" value={String(form.sortOrder)} onChange={(e) => setForm({ ...form, sortOrder: Number(e.target.value || 0) })} />
               <label style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
                 <input type="checkbox" checked={form.isPublished} onChange={(e) => setForm({ ...form, isPublished: e.target.checked })} />
                 <span className="dl-label" style={{ color: 'var(--color-white)' }}>PUBLISHED</span>

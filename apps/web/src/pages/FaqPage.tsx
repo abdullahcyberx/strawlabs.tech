@@ -1,3 +1,4 @@
+import { SafePageContent } from '../components/ui/SafePageContent';
 import { useEffect, useState } from 'react';
 import { Card } from '../components/ui/Card';
 import { SafeMarkdown } from '../components/ui/SafeMarkdown';
@@ -25,11 +26,11 @@ The first eligible solve on a challenge can receive a First Blood bonus when ena
 Use the Contact page and report it responsibly.`;
 
 export function FaqPage() {
-  const [cms, setCms] = useState<{ title: string; content: string } | null>(null);
+  const [cms, setCms] = useState<{ title: string; content: string; contentFormat?: string } | null>(null);
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
-    apiFetch<{ page: { title: string; content: string } }>('/api/v1/pages/faq')
+    apiFetch<{ page: { title: string; content: string; contentFormat?: string } }>('/api/v1/pages/faq')
       .then((res) => setCms(res.page))
       .catch(() => {})
       .finally(() => setLoaded(true));
@@ -43,7 +44,7 @@ export function FaqPage() {
           {cms?.title?.trim() || 'FAQ'}
         </h1>
         <Card>
-          {cms?.content ? <SafeMarkdown content={cms.content} /> : loaded ? <SafeMarkdown content={DEFAULT_FAQ} /> : <div className="dl-label">LOADING...</div>}
+          {cms?.content ? <SafePageContent content={cms.content} format={cms.contentFormat} /> : loaded ? <SafeMarkdown content={DEFAULT_FAQ} /> : <div className="dl-label">LOADING...</div>}
         </Card>
       </div>
     </section>

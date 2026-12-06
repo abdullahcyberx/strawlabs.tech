@@ -90,6 +90,18 @@ jobs:
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f deploy/edge/stage5-solo.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f deploy/edge/ci-solo-test.sql
           bash deploy/edge/ci-solo-concurrency.sh
+      - name: Validate event editor and CMS migration
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f deploy/edge/stage5-event-edit.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f deploy/edge/stage6-page-editor.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f deploy/edge/ci-event-editor-test.sql
+      - uses: actions/upload-artifact@v4
+        with:
+          name: strawlabs-event-editor-sql
+          path: |
+            deploy/edge/stage5-event-edit.sql
+            deploy/edge/stage6-page-editor.sql
+          retention-days: 7
       - name: Build original frontend with migrated controls
         run: npm run build:shared && npm run build:web
       - uses: actions/upload-artifact@v4

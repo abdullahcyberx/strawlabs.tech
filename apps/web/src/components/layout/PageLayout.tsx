@@ -4,12 +4,14 @@ import { LinkButton } from '../ui/Button';
 import { MouseEffects } from '../effects/MouseEffects';
 import { AkatsukiCloud } from '../ui/AkatsukiCloud';
 import { Footer } from './Footer';
+import { PageContentBlock } from '../ui/PageContentBlock';
 import { Navbar } from './Navbar';
 
 export function PageLayout({ children }: { children: React.ReactNode }) {
   const { pathname } = useLocation();
   const isAdmin = /^\/admin(?:\/|$)/.test(pathname);
   const isAdminHome = /^\/admin\/?$/.test(pathname);
+  const slot:Record<string,string>={'/':'home','/dashboard':'dashboard','/competitions':'events','/challenges':'challenges','/leaderboard':'scoreboard','/scoreboard':'scoreboard','/contact':'contact'};
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: 'transparent', position: 'relative', zIndex: 1 }}>
       <div
@@ -42,6 +44,7 @@ export function PageLayout({ children }: { children: React.ReactNode }) {
           </div>
         )}
         {children}
+        {slot[pathname]&&<PageContentBlock slug={slot[pathname]} />}
       </main>
       <Footer />
     </div>

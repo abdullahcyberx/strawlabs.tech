@@ -1,3 +1,4 @@
+import { CustomPage } from './components/ui/PageContentBlock';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { PageLayout } from './components/layout/PageLayout';
 import { ProtectedRoute } from './components/layout/ProtectedRoute';
@@ -79,6 +80,7 @@ export function App() {
             />
             <Route path="/achievements" element={<AchievementsPage />} />
             <Route path="/users/:username" element={<ProfilePage />} />
+            <Route path="/pages/:slug" element={<CustomPage />} />
             <Route path="/about" element={<AboutPage />} />
             <Route path="/rules" element={<RulesPage />} />
             <Route path="/faq" element={<FaqPage />} />

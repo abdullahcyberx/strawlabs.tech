@@ -123,7 +123,7 @@ async function adminCall(req,env,name,op,id='',data={}){
   const write=!['GET','HEAD'].includes(req.method);let csrf=null;
   if(write){origin(req);csrf=req.headers.get('X-CSRF-Token');if(!validToken(csrf))fail(403,'CSRF_INVALID','Invalid CSRF token.');}
   const args={p_hash:await hash(raw)};
-  if(name==='admin_challenge'||name==='admin_users'||name==='notifications_access'||name==='admin_settings'||name==='edge_admin_hint'||name==='edge_participant_hint'||name==='edge_attachment_access'||name==='edge_announcements'||name==='solo_admin')Object.assign(args,{p_csrf:csrf,p_op:op,p_id:id,p_data:data});
+  if(name==='admin_challenge'||name==='admin_users'||name==='notifications_access'||name==='admin_settings'||name==='edge_admin_hint'||name==='edge_participant_hint'||name==='edge_attachment_access'||name==='edge_announcements'||name==='solo_admin'||name==='edge_pages')Object.assign(args,{p_csrf:csrf,p_op:op,p_id:id,p_data:data});
   if(name==='admin_audit_list')args.p_data=data;
   return rpcResult(await rpc(env,name,args));
 }
@@ -264,7 +264,7 @@ async function soloRoutes(req,env,url){
     if(m==='GET')return adminCall(req,env,'solo_admin','list');
     if(m==='POST')return adminCall(req,env,'solo_admin','create','',await checkedAdminBody(req,env));
   }
-  match=p.match(/^\/api\/v1\/admin\/solo\/events\/(c[a-f0-9]{24})(?:\/(edit|publish|cancel|extend|registration|challenge-save|challenge-delete))?$/);
+  match=p.match(/^\/api\/v1\/admin\/solo\/events\/(c[a-f0-9]{24})(?:\/(edit|publish|cancel|extend|registration|challenge-save|challenge-delete|challenge-release))?$/);
   if(match){const [,id,op]=match;
     if(m==='GET'&&!op)return adminCall(req,env,'solo_admin','get',id);
     if(m==='POST'&&op){
@@ -276,7 +276,7 @@ async function soloRoutes(req,env,url){
         if(flag.trim()){const [a,z]=await flagDigests(env,flag.trim());b.digest=b.flagType==='STATIC_EXACT'?a:z;}
         delete b.flagValue;
       }
-      return adminCall(req,env,'solo_admin',op,id,b);
+      return adminCall(req,env,'solo_admin',op==='challenge-save'?'challenge-save-v2':op,id,b);
     }
   }
   return null;
@@ -292,6 +292,12 @@ async function handle(req,env){
   if(m==='GET'&&p==='/api/v1/settings/public')return json(await rpc(env,'public_settings'));
   if(m==='GET'&&p==='/api/v1/public/overview')return json(await rpc(env,'public_overview'));
   if(m==='GET'&&/^\/api\/v1\/pages\/[a-z0-9-]{2,64}$/.test(p)){const page=await rpc(env,'public_page',{p_slug:p.split('/').pop()});if(!page)fail(404,'NOT_FOUND','Page not found');return json(page);}
+  if(p==='/api/v1/admin/pages'){
+    if(m==='GET')return adminCall(req,env,'edge_pages','list');
+    if(m==='POST')return adminCall(req,env,'edge_pages','create','',await checkedAdminBody(req,env));
+  }
+  const pageMatch=p.match(/^\/api\/v1\/admin\/pages\/([a-zA-Z0-9_-]{1,64})$/);
+  if(pageMatch){if(m==='GET')return adminCall(req,env,'edge_pages','get',pageMatch[1]);if(m==='PATCH')return adminCall(req,env,'edge_pages','edit',pageMatch[1],await checkedAdminBody(req,env));if(m==='DELETE')return adminCall(req,env,'edge_pages','delete',pageMatch[1]);}
   if(m==='POST'&&p==='/api/v1/auth/register')return register(req,env);
   if(m==='POST'&&p==='/api/v1/auth/login')return login(req,env);
   if(m==='GET'&&p==='/api/v1/auth/me')return json(await session(req,env));

@@ -1,8 +1,8 @@
+import { SafePageContent } from '../components/ui/SafePageContent';
 import { useEffect, useState } from 'react';
 import { LinkButton } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
 import { HexMark } from '../components/ui/HexMark';
-import { SafeMarkdown } from '../components/ui/SafeMarkdown';
 import { apiFetch } from '../lib/api';
 
 interface CategorySummary {
@@ -14,14 +14,14 @@ interface CategorySummary {
 
 export function AboutPage() {
   const [categories, setCategories] = useState<CategorySummary[]>([]);
-  const [cms, setCms] = useState<{ title: string; content: string } | null>(null);
+  const [cms, setCms] = useState<{ title: string; content: string; contentFormat?: string } | null>(null);
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     apiFetch<{ categories: CategorySummary[] }>('/api/v1/categories')
       .then((res) => setCategories(res.categories))
       .catch(() => {});
-    apiFetch<{ page: { title: string; content: string } }>('/api/v1/pages/about')
+    apiFetch<{ page: { title: string; content: string; contentFormat?: string } }>('/api/v1/pages/about')
       .then((res) => setCms(res.page))
       .catch(() => {})
       .finally(() => setLoaded(true));
@@ -39,7 +39,7 @@ export function AboutPage() {
             {cms.title || 'ABOUT STRAWLABS'}
           </h1>
           <Card>
-            <SafeMarkdown content={cms.content} />
+            <SafePageContent content={cms.content} format={cms.contentFormat} />
           </Card>
           <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', marginTop: '32px' }}>
             <LinkButton to="/competitions" variant="gold">EXPLORE COMPETITIONS</LinkButton>

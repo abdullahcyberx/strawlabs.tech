@@ -1,7 +1,7 @@
+import { SafePageContent } from '../components/ui/SafePageContent';
 import { useEffect, useState } from 'react';
 import { LinkButton } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
-import { SafeMarkdown } from '../components/ui/SafeMarkdown';
 import { apiFetch } from '../lib/api';
 
 const DEFAULT_RULES = [
@@ -45,11 +45,11 @@ const DEFAULT_RULES = [
 ];
 
 export function RulesPage() {
-  const [cms, setCms] = useState<{ title: string; content: string } | null>(null);
+  const [cms, setCms] = useState<{ title: string; content: string; contentFormat?: string } | null>(null);
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
-    apiFetch<{ page: { title: string; content: string } }>('/api/v1/pages/rules')
+    apiFetch<{ page: { title: string; content: string; contentFormat?: string } }>('/api/v1/pages/rules')
       .then((res) => setCms(res.page))
       .catch(() => {})
       .finally(() => setLoaded(true));
@@ -65,7 +65,7 @@ export function RulesPage() {
 
         {cms?.content ? (
           <Card>
-            <SafeMarkdown content={cms.content} />
+            <SafePageContent content={cms.content} format={cms.contentFormat} />
           </Card>
         ) : loaded ? (
           <div className="dl-grid dl-grid-2">
