@@ -72,7 +72,6 @@ export function LandingPage() {
           <AkatsukiCloud size={340} className="dl-landing-cloud dl-cloud-a" />
           <AkatsukiCloud size={230} className="dl-landing-cloud dl-cloud-b" />
           <AkatsukiCloud size={180} className="dl-landing-cloud dl-cloud-c" />
-          <span className="dl-landing-kanji">æš</span>
         </div>
 
         <div className="dl-container dl-landing-hero-inner">
@@ -85,8 +84,7 @@ export function LandingPage() {
             </h1>
 
             <p className="dl-landing-lede">
-              An independent Capture The Flag competition platform engineered for reproducible
-              security challenges, deterministic server-side flag verification, and live individual rankings.
+              Compete in real-time cybersecurity challenges with instant, reliable flag verification and live individual rankings.
             </p>
 
             <div className="dl-landing-actions">
@@ -96,7 +94,7 @@ export function LandingPage() {
                 </LinkButton>
               ) : (
                 <>
-                  <LinkButton to="/register" variant="gold">
+                  <LinkButton to="/register" variant="gold" style={{ fontWeight: 800, letterSpacing: '1.2px' }}>
                     CREATE ACCOUNT
                   </LinkButton>
                   <LinkButton to="/login" variant="ghost">
@@ -107,7 +105,7 @@ export function LandingPage() {
             </div>
 
             <div className="dl-landing-meta">
-              <span>
+              <span className="dl-landing-meta-strong">
                 <span className="dl-landing-dot" /> REGISTRATION OPEN
               </span>
             </div>
@@ -125,7 +123,7 @@ export function LandingPage() {
         <div className="dl-container">
           <div className="dl-landing-section-head">
             <div>
-              <div className="dl-label">LIVE PLATFORM TELEMETRY</div>
+              <div className="dl-label dl-label-strong">LIVE PLATFORM TELEMETRY</div>
               <h2 className="dl-landing-subtitle">
                 WHERE <span className="dl-accent-red">CURIOSITY</span> MEETS{' '}
                 <span className="dl-accent-gold">EXPLOITATION</span>
@@ -152,8 +150,8 @@ export function LandingPage() {
         <div className="dl-container">
           <div className="dl-landing-section-head">
             <div>
-              <div className="dl-label">COMPETITION SCHEDULE</div>
-              <h2 className="dl-section-title">UPCOMING &amp; LIVE EVENTS</h2>
+              <div className="dl-label dl-label-strong">COMPETITION SCHEDULE</div>
+              <h2 className="dl-section-title">UPCOMING &amp; <span className="dl-accent-red">LIVE</span> EVENTS</h2>
             </div>
             <span className="dl-landing-stamp">BINGO BOOK</span>
           </div>
@@ -166,13 +164,15 @@ export function LandingPage() {
         <div className="dl-container">
           <div className="dl-landing-cta-inner">
             <div>
-              <div className="dl-label">THE FINAL SEAL</div>
+              <div className="dl-label dl-label-strong">THE FINAL SEAL</div>
               <h2 className="dl-section-title" style={{ marginTop: '8px' }}>
-                READY TO ENTER THE ARENA?
+                READY TO ENTER THE <span className="dl-accent-gold">ARENA?</span>
               </h2>
               <p className="dl-landing-cta-copy">
-                Build your team, inspect verified artifacts, and climb the live leaderboard. The next
-                challenge is already waiting.
+                <strong>Build your <span className="dl-glow-red">team</span>, inspect{' '}
+                <span className="dl-glow-gold">verified artifacts</span>, and climb the{' '}
+                <span className="dl-glow-red">live leaderboard</span>.</strong>{' '}
+                <strong>The next challenge is already waiting.</strong>
               </p>
             </div>
             <div className="dl-landing-actions">
@@ -182,7 +182,7 @@ export function LandingPage() {
                 </LinkButton>
               ) : (
                 <>
-                  <LinkButton to="/register" variant="gold">
+                  <LinkButton to="/register" variant="gold" style={{ fontWeight: 800, letterSpacing: '1.2px' }}>
                     CREATE ACCOUNT
                   </LinkButton>
                   <LinkButton to="/login" variant="ghost">

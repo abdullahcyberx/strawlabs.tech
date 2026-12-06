@@ -24,7 +24,7 @@ export function Footer() {
             <div className="dl-label">WHERE CURIOSITY MEETS EXPLOITATION</div>
           </div>
 
-          <div style={{ display: 'flex', gap: '24px', flexWrap: 'wrap', fontSize: '12px', letterSpacing: '0.96px' }}>
+          <div className="dl-footer-links">
             <Link to="/">HOME</Link>
             <Link to="/competitions">COMPETITIONS</Link>
             <Link to="/leaderboard">LEADERBOARD</Link>

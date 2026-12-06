@@ -23,15 +23,17 @@ export function LinkButton({
   to,
   variant = 'gold',
   className = '',
+  style,
   children,
 }: {
   to: string;
   variant?: Variant;
   className?: string;
+  style?: React.CSSProperties;
   children: React.ReactNode;
 }) {
   return (
-    <Link to={to} className={`dl-btn dl-btn-${variant} ${className}`.trim()}>
+    <Link to={to} className={`dl-btn dl-btn-${variant} ${className}`.trim()} style={style}>
       {children}
     </Link>
   );

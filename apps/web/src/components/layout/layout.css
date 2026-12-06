@@ -173,6 +173,23 @@
   padding: var(--sp-8) 0;
 }
 
+.dl-footer-links {
+  display: flex;
+  gap: 24px;
+  flex-wrap: wrap;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 1.4px;
+}
+
+.dl-footer-links a {
+  color: #f2e8dc;
+}
+
+.dl-footer-links a:hover {
+  color: var(--color-gold);
+}
+
 @media (max-width: 768px) {
   .dl-nav-inner {
     padding: 0 var(--sp-4);
@@ -203,6 +220,8 @@
 .dl-drawer-dialog:not([open]) { display: none; }
 .dl-drawer-dialog::backdrop { background: var(--overlay-backdrop); }
 .dl-drawer-head { position: sticky; top: 0; z-index: 1; background: #120f15; display:flex; align-items:center; justify-content:space-between; padding: 16px 0; border-bottom:1px solid var(--border-hairline); flex-shrink:0; }
+.dl-drawer-close { gap: 8px; padding: 4px 0; line-height: 1; align-items: center; }
+.dl-drawer-close-x { font-size: 18px; line-height: 1; display: inline-flex; align-items: center; justify-content: center; }
 .dl-drawer-dialog .dl-drawer-links { gap: 0; margin: 10px 0; }
 .dl-drawer-dialog .dl-drawer-links > .dl-label { margin: 18px 0 6px; overflow-wrap: anywhere; color: var(--color-gold); }
 .dl-drawer-dialog .dl-drawer-link { display:block; font-family:inherit; font-size: 15px; font-weight:600; letter-spacing:.4px; line-height:1.45; padding:11px 8px; text-transform:none; overflow-wrap:anywhere; }
