@@ -28,16 +28,15 @@ interface ChallengeCatalogItem {
   isSolved?: boolean;
 }
 
-interface CompetitionOption { slug: string; title: string; status: string }
 
 export function ChallengesCatalogPage() {
   const [categories, setCategories] = useState<CategoryItem[]>([]);
-  const [competitions, setCompetitions] = useState<CompetitionOption[]>([]);
+
   const [challenges, setChallenges] = useState<ChallengeCatalogItem[]>([]);
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('');
   const [selectedDifficulty, setSelectedDifficulty] = useState('');
-  const [competitionSlug, setCompetitionSlug] = useState('');
+
   const [sort, setSort] = useState<'newest' | 'points_asc' | 'points_desc' | 'title'>('newest');
   const [hideSolved, setHideSolved] = useState(false);
   const [page, setPage] = useState(1);
@@ -49,9 +48,6 @@ export function ChallengesCatalogPage() {
     apiFetch<{ categories: CategoryItem[] }>('/api/v1/categories')
       .then((res) => setCategories(res.categories))
       .catch(() => {});
-    apiFetch<{ competitions: CompetitionOption[] }>('/api/v1/competitions?limit=50')
-      .then((res) => setCompetitions(res.competitions ?? []))
-      .catch(() => {});
   }, []);
 
   const fetchChallenges = useCallback(async () => {
@@ -62,7 +58,6 @@ export function ChallengesCatalogPage() {
       if (search.trim()) params.set('search', search.trim());
       if (selectedCategory) params.set('category', selectedCategory);
       if (selectedDifficulty) params.set('difficulty', selectedDifficulty);
-      if (competitionSlug) params.set('competitionSlug', competitionSlug);
       if (hideSolved) params.set('hideSolved', 'true');
       params.set('sort', sort);
       params.set('page', String(page));
@@ -79,7 +74,7 @@ export function ChallengesCatalogPage() {
     } finally {
       setLoading(false);
     }
-  }, [competitionSlug, hideSolved, page, search, selectedCategory, selectedDifficulty, sort]);
+  }, [hideSolved, page, search, selectedCategory, selectedDifficulty, sort]);
 
   useEffect(() => {
     void fetchChallenges();
@@ -150,28 +145,7 @@ export function ChallengesCatalogPage() {
               </select>
             </div>
 
-            <div className="dl-field">
-              <label htmlFor="event-filter" className="dl-label">
-                EVENT / SCOPE
-              </label>
-              <select
-                id="event-filter"
-                className="dl-input"
-                value={competitionSlug}
-                onChange={(e) => {
-                  setPage(1);
-                  setCompetitionSlug(e.target.value);
-                }}
-              >
-                <option value="">ALL (GENERAL + ACCESSIBLE EVENTS)</option>
-                {competitions.map((c) => (
-                  <option key={c.slug} value={c.slug}>
-                    {c.title.toUpperCase()} ({c.status})
-                  </option>
-                ))}
-              </select>
-            </div>
-
+            <div className="dl-field"><label className="dl-label">COMPETITIONS</label><Link to="/competitions">VIEW SOLO CTF EVENTS →</Link></div>
             <div className="dl-field">
               <label htmlFor="sort-filter" className="dl-label">
                 SORT ORDER
@@ -245,7 +219,7 @@ export function ChallengesCatalogPage() {
           ) : challenges.length === 0 ? (
             <EmptyState
               title="NO ACCESSIBLE CHALLENGES FOUND"
-              description="Published Jeopardy challenges matching your filters and competition eligibility appear here."
+              description="Published practice challenges matching your filters appear here."
             />
           ) : (
             <div className="dl-grid dl-grid-3">

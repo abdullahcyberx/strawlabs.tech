@@ -1,3 +1,4 @@
+import { SoloEventCards } from '../components/SoloEvents';
 import { GlobalAnnouncements } from '../components/GlobalAnnouncements';
 import { useEffect, useState } from 'react';
 import { Card } from '../components/ui/Card';
@@ -73,25 +74,20 @@ export function DashboardPage() {
 
         {error && <StatusBanner kind="error" message={error} />}
         <GlobalAnnouncements />
+        <SoloEventCards />
 
         {/* Real DB Metrics */}
-        <div className="dl-grid dl-grid-4" style={{ marginBottom: '40px' }}>
+        <div className="dl-grid dl-grid-3" style={{ marginBottom: '40px' }}>
           <Card>
-            <div className="dl-label">TOTAL POINTS</div>
+            <div className="dl-label">PRACTICE POINTS</div>
             <div className="dl-display-2" style={{ color: 'var(--color-gold)', marginTop: '8px' }}>
               {loading ? '—' : summary?.totalPoints ?? 0}
             </div>
           </Card>
           <Card>
-            <div className="dl-label">SOLVED CHALLENGES</div>
+            <div className="dl-label">PRACTICE SOLVES</div>
             <div className="dl-display-2" style={{ marginTop: '8px' }}>
               {loading ? '—' : summary?.solvedChallenges ?? 0}
-            </div>
-          </Card>
-          <Card>
-            <div className="dl-label">ACTIVE COMPETITIONS</div>
-            <div className="dl-display-2" style={{ marginTop: '8px' }}>
-              {loading ? '—' : summary?.registeredCompetitions.length ?? 0}
             </div>
           </Card>
           <Card>
@@ -102,32 +98,7 @@ export function DashboardPage() {
           </Card>
         </div>
 
-        {/* Team & Competitions */}
-        <div className="dl-grid dl-grid-2">
-          <div>
-            <h2 className="dl-feature-title" style={{ marginBottom: '16px' }}>
-              TEAM STATUS
-            </h2>
-            {!loading && !summary?.team ? (
-              <EmptyState
-                title="NO TEAM ASSIGNED"
-                description="You are not currently on a team. Visit the Teams page to create a team or accept an invitation."
-              />
-            ) : (
-              summary?.team && (
-                <Card>
-                  <span className="dl-badge dl-badge-gold">{summary.team.role}</span>
-                  <h3 className="dl-feature-title" style={{ marginTop: '12px' }}>
-                    {summary.team.name}
-                  </h3>
-                  <div className="dl-label" style={{ marginTop: '8px' }}>
-                    MEMBERS: {summary.team.memberCount}
-                  </div>
-                </Card>
-              )
-            )}
-          </div>
-
+        <div>
           <div>
             <h2 className="dl-feature-title" style={{ marginBottom: '16px' }}>
               RECENT SOLVES

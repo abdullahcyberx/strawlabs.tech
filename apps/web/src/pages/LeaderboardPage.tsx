@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Button } from '../components/ui/Button';
+import { Button, LinkButton } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
 import { EmptyState } from '../components/ui/EmptyState';
 import { StatusBanner } from '../components/ui/StatusBanner';
@@ -195,7 +195,7 @@ export function LeaderboardPage() {
             <div className="dl-label">SERVER-COMPUTED STANDINGS</div>
             <h1 className="dl-section-title">
               {scopeSlug === 'GLOBAL'
-                ? 'GENERAL SCOREBOARD'
+                ? 'PRACTICE SCOREBOARD'
                 : `${(competitions.find((c) => c.slug === scopeSlug)?.title ?? 'EVENT').toUpperCase()} SCOREBOARD`}
             </h1>
             {data?.freeze?.isFrozen && (
@@ -223,16 +223,7 @@ export function LeaderboardPage() {
             >
               INDIVIDUAL
             </Button>
-            <Button
-              type="button"
-              variant={entityType === 'TEAM' ? 'gold' : 'ghost'}
-              onClick={() => {
-                setPage(1);
-                setEntityType('TEAM');
-              }}
-            >
-              TEAMS
-            </Button>
+            <LinkButton to="/competitions" variant="ghost">EVENT SCOREBOARDS</LinkButton>
             <Button type="button" variant="ghost" onClick={() => void fetchBoard()}>
               REFRESH
             </Button>
@@ -260,7 +251,7 @@ export function LeaderboardPage() {
                 setScopeSlug(e.target.value);
               }}
             >
-              <option value="GLOBAL">GENERAL SCOREBOARD (ALL PLAYERS)</option>
+              <option value="GLOBAL">PRACTICE SCOREBOARD (ALL PLAYERS)</option>
               {competitions.map((c) => (
                 <option key={c.slug} value={c.slug}>
                   {c.title.toUpperCase()} ({c.status})

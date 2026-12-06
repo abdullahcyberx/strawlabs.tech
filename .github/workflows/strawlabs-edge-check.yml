@@ -85,12 +85,22 @@ jobs:
           name: strawlabs-admin-create-sql
           path: deploy/edge/stage3-admin-create.sql
           retention-days: 7
+      - name: Validate solo event lifecycle, eligibility, scores and freeze
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f deploy/edge/stage5-solo.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f deploy/edge/ci-solo-test.sql
+          bash deploy/edge/ci-solo-concurrency.sh
       - name: Build original frontend with migrated controls
         run: npm run build:shared && npm run build:web
       - uses: actions/upload-artifact@v4
         with:
           name: strawlabs-admin-content-sql
           path: output/INSTALL_ADMIN_CONTENT_PARTICIPANT.sql
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: strawlabs-solo-event-sql
+          path: deploy/edge/stage5-solo.sql
           retention-days: 7
       - name: Collect dependency audit for release review
         run: |

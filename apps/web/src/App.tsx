@@ -1,4 +1,4 @@
-import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { PageLayout } from './components/layout/PageLayout';
 import { ProtectedRoute } from './components/layout/ProtectedRoute';
 import { AuthProvider } from './context/AuthContext';
@@ -14,8 +14,8 @@ import { AdminUsersPage } from './pages/AdminUsersPage';
 import { ChallengeDetailPage } from './pages/ChallengeDetailPage';
 import { ChallengeManagePage } from './pages/ChallengeManagePage';
 import { ChallengesCatalogPage } from './pages/ChallengesCatalogPage';
-import { CompetitionDetailPage } from './pages/CompetitionDetailPage';
-import { CompetitionsListPage } from './pages/CompetitionsListPage';
+import { SoloCompetitionPage, SoloCompetitionsPage } from './pages/SoloCompetitionPage';
+import { AdminSoloEventsPage } from './pages/AdminSoloEventsPage';
 import { ContactPage } from './pages/ContactPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { FaqPage } from './pages/FaqPage';
@@ -28,8 +28,6 @@ import { ProfilePage } from './pages/ProfilePage';
 import { RegisterPage } from './pages/RegisterPage';
 import { ResetPasswordPage } from './pages/ResetPasswordPage';
 import { RulesPage } from './pages/RulesPage';
-import { TeamDetailPage } from './pages/TeamDetailPage';
-import { TeamsPage } from './pages/TeamsPage';
 import { VerifyEmailPage } from './pages/VerifyEmailPage';
 
 export function App() {
@@ -52,8 +50,8 @@ export function App() {
                 </ProtectedRoute>
               }
             />
-            <Route path="/teams" element={<TeamsPage />} />
-            <Route path="/teams/:slug" element={<TeamDetailPage />} />
+            <Route path="/teams" element={<Navigate to="/competitions" replace />} />
+            <Route path="/teams/:slug" element={<Navigate to="/competitions" replace />} />
             <Route path="/challenges" element={<ChallengesCatalogPage />} />
             <Route path="/challenges/:slug" element={<ChallengeDetailPage />} />
             <Route
@@ -65,12 +63,12 @@ export function App() {
               }
             />
             <Route path="/leaderboard" element={<LeaderboardPage />} />
-            <Route path="/competitions" element={<CompetitionsListPage />} />
-            <Route path="/competitions/:slug" element={<CompetitionDetailPage initialTab="overview" />} />
-            <Route path="/competitions/:slug/rules" element={<CompetitionDetailPage initialTab="rules" />} />
-            <Route path="/competitions/:slug/challenges" element={<CompetitionDetailPage initialTab="challenges" />} />
-            <Route path="/competitions/:slug/leaderboard" element={<CompetitionDetailPage initialTab="leaderboard" />} />
-            <Route path="/competitions/:slug/announcements" element={<CompetitionDetailPage initialTab="announcements" />} />
+            <Route path="/competitions" element={<SoloCompetitionsPage />} />
+            <Route path="/competitions/:slug" element={<SoloCompetitionPage />} />
+            <Route path="/competitions/:slug/rules" element={<SoloCompetitionPage />} />
+            <Route path="/competitions/:slug/challenges" element={<SoloCompetitionPage />} />
+            <Route path="/competitions/:slug/leaderboard" element={<SoloCompetitionPage />} />
+            <Route path="/competitions/:slug/announcements" element={<SoloCompetitionPage />} />
             <Route
               path="/notifications"
               element={
@@ -93,6 +91,7 @@ export function App() {
                 </ProtectedRoute>
               }
             />
+            <Route path="/admin/competitions" element={<ProtectedRoute><AdminSoloEventsPage /></ProtectedRoute>} />
             <Route path="/admin/users/create-admin" element={<ProtectedRoute><AdminCreatePage /></ProtectedRoute>} />
             <Route
               path="/admin/users"

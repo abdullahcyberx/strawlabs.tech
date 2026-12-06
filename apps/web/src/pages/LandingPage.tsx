@@ -1,8 +1,7 @@
+import { SoloEventCards } from '../components/SoloEvents';
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { LinkButton } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
-import { EmptyState } from '../components/ui/EmptyState';
 import { AkatsukiCloud } from '../components/ui/AkatsukiCloud';
 import { StrawLabsLogo, StrawLabsMark } from '../components/ui/StrawLabsLogo';
 import { StatusBanner } from '../components/ui/StatusBanner';
@@ -62,9 +61,7 @@ export function LandingPage() {
 
   const statItems = [
     { label: 'ACTIVE PARTICIPANTS', value: overview?.stats.activeParticipants ?? 0 },
-    { label: 'REGISTERED TEAMS', value: overview?.stats.registeredTeams ?? 0 },
     { label: 'PUBLISHED CHALLENGES', value: overview?.stats.publishedChallenges ?? 0 },
-    { label: 'SCHEDULED / LIVE EVENTS', value: overview?.stats.openCompetitions ?? 0 },
   ];
 
   return (
@@ -85,7 +82,7 @@ export function LandingPage() {
 
             <p className="dl-landing-lede">
               An independent Capture The Flag competition platform engineered for reproducible
-              security challenges, deterministic server-side flag verification, and live team rankings.
+              security challenges, deterministic server-side flag verification, and live individual rankings.
             </p>
 
             <div className="dl-landing-actions">
@@ -135,7 +132,7 @@ export function LandingPage() {
 
           {error && <StatusBanner kind="error" message={error} />}
 
-          <div className="dl-grid dl-grid-4">
+          <div className="dl-grid dl-grid-2">
             {statItems.map((item) => (
               <Card key={item.label} className="dl-landing-stat">
                 <div className="dl-label">{item.label}</div>
@@ -157,41 +154,7 @@ export function LandingPage() {
             <span className="dl-landing-stamp">BINGO BOOK</span>
           </div>
 
-          {!loading && (!overview || overview.upcomingCompetitions.length === 0) ? (
-            <EmptyState
-              title="NO ACTIVE COMPETITIONS SCHEDULED"
-              description="Competitions created and published by Competition Organizers appear here automatically."
-              action={
-                !user && (
-                  <LinkButton to="/register" variant="ghost">
-                    REGISTER FOR UPDATES
-                  </LinkButton>
-                )
-              }
-            />
-          ) : (
-            <div className="dl-grid dl-grid-3">
-              {overview?.upcomingCompetitions.map((comp) => (
-                <Card key={comp.id} className="dl-landing-event-card">
-                  <div className="dl-landing-card-top">
-                    <span className="dl-badge dl-badge-gold">{comp.status}</span>
-                    <span className="dl-label">{comp.scoringMode} SCORING</span>
-                  </div>
-                  <h3 className="dl-feature-title" style={{ marginTop: '18px' }}>
-                    {comp.title}
-                  </h3>
-                  <div className="dl-label" style={{ marginTop: '10px' }}>
-                    {comp.participationMode}
-                  </div>
-                  <div className="dl-landing-card-rule" />
-                  <p className="dl-landing-card-meta">STARTS {new Date(comp.startsAt).toUTCString()}</p>
-                  <Link to={`/competitions/${comp.slug}`} className="dl-landing-card-link">
-                    VIEW EVENT →
-                  </Link>
-                </Card>
-              ))}
-            </div>
-          )}
+          <SoloEventCards />
         </div>
       </section>
 

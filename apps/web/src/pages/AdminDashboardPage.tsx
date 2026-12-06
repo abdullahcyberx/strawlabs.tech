@@ -121,7 +121,7 @@ export function AdminDashboardPage() {
           </div>
 
           <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-            <span className="dl-label">COMPETITIONS — MIGRATION PENDING</span>
+            {user?.permissions.includes('competition:manage') && <LinkButton to="/admin/competitions">CTF EVENT MANAGEMENT</LinkButton>}
             {user?.roles.includes('SUPER_ADMIN') && user.permissions.includes('admin:roles:assign') && (
               <LinkButton to="/admin/users/create-admin">CREATE ADMIN</LinkButton>
             )}
@@ -151,7 +151,7 @@ export function AdminDashboardPage() {
         ) : (
           <>
             {/* Primary KPI Grid */}
-            <div className="dl-grid dl-grid-4" style={{ marginBottom: '24px' }}>
+            <div className="dl-grid dl-grid-3" style={{ marginBottom: '24px' }}>
               <Card>
                 <div className="dl-label">REGISTERED USERS</div>
                 <div className="dl-display-2" style={{ color: 'var(--color-gold)', marginTop: '8px' }}>
@@ -163,27 +163,17 @@ export function AdminDashboardPage() {
               </Card>
 
               <Card>
-                <div className="dl-label">COMPETITIONS</div>
-                <div className="dl-display-2" style={{ marginTop: '8px' }}>
-                  {data.metrics.competitions.total}
-                </div>
-                <div className="dl-label" style={{ marginTop: '8px', color: 'var(--color-gold)' }}>
-                  CURRENTLY LIVE: {data.metrics.competitions.live}
-                </div>
-              </Card>
-
-              <Card>
-                <div className="dl-label">CHALLENGES &amp; TEAMS</div>
+                <div className="dl-label">PRACTICE CHALLENGES</div>
                 <div className="dl-display-2" style={{ marginTop: '8px' }}>
                   {data.metrics.challenges.total}
                 </div>
                 <div className="dl-label" style={{ marginTop: '8px' }}>
-                  PUBLISHED: {data.metrics.challenges.published} · TEAMS: {data.metrics.teams.total}
+                  PUBLISHED: {data.metrics.challenges.published}
                 </div>
               </Card>
 
               <Card>
-                <div className="dl-label">SUBMISSIONS</div>
+                <div className="dl-label">PRACTICE SUBMISSIONS</div>
                 <div className="dl-display-2" style={{ marginTop: '8px' }}>
                   {data.metrics.submissions.total}
                 </div>

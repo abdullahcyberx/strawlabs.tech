@@ -123,7 +123,7 @@ async function adminCall(req,env,name,op,id='',data={}){
   const write=!['GET','HEAD'].includes(req.method);let csrf=null;
   if(write){origin(req);csrf=req.headers.get('X-CSRF-Token');if(!validToken(csrf))fail(403,'CSRF_INVALID','Invalid CSRF token.');}
   const args={p_hash:await hash(raw)};
-  if(name==='admin_challenge'||name==='admin_users'||name==='notifications_access'||name==='admin_settings'||name==='edge_admin_hint'||name==='edge_participant_hint'||name==='edge_attachment_access'||name==='edge_announcements')Object.assign(args,{p_csrf:csrf,p_op:op,p_id:id,p_data:data});
+  if(name==='admin_challenge'||name==='admin_users'||name==='notifications_access'||name==='admin_settings'||name==='edge_admin_hint'||name==='edge_participant_hint'||name==='edge_attachment_access'||name==='edge_announcements'||name==='solo_admin')Object.assign(args,{p_csrf:csrf,p_op:op,p_id:id,p_data:data});
   if(name==='admin_audit_list')args.p_data=data;
   return rpcResult(await rpc(env,name,args));
 }
@@ -245,6 +245,42 @@ async function participantRoutes(req,env,url){
  return null;
 }
 
+// Solo event API uses isolated event RPCs; never falls through to practice scoring.
+async function soloRoutes(req,env,url){
+  const p=url.pathname,m=req.method;
+  if(m==='GET'&&p==='/api/v1/health/solo')return rpcResult(await rpc(env,'solo_health'));
+  if(m==='GET'&&p==='/api/v1/solo/events')return rpcResult(await rpc(env,'solo_read',{p_hash:await sessionHash(req),p_op:'list',p_slug:'',p_page:1,p_limit:25}));
+  let match=p.match(/^\/api\/v1\/solo\/events\/([a-z0-9-]{1,64})(?:\/(challenges|board|register|submit))?$/);
+  if(match){const [,slug,action]=match;
+    if(m==='GET'&&[undefined,'challenges','board'].includes(action))return rpcResult(await rpc(env,'solo_read',{p_hash:await sessionHash(req),p_op:action||'get',p_slug:slug,p_page:intParam(url,'page',1,10000),p_limit:intParam(url,'limit',25,100)}));
+    if(m==='POST'&&['register','submit'].includes(action)){
+      origin(req);const raw=cookie(req);if(!raw)fail(401,'UNAUTHORIZED','Login required.');const csrf=req.headers.get('X-CSRF-Token');if(!validToken(csrf))fail(403,'CSRF_INVALID','Invalid CSRF token.');
+      let cid='',exact=null,folded=null;
+      if(action==='submit'){const b=await body(req);cid=b.challengeId;const flag=typeof b.flag==='string'?b.flag.trim():'';if(typeof cid!=='string'||!/^c[a-f0-9]{24}$/.test(cid)||!flag||flag.length>256)fail(400,'VALIDATION_ERROR','Invalid challenge or flag.');[exact,folded]=await flagDigests(env,flag);}
+      return rpcResult(await rpc(env,'solo_write',{p_hash:await hash(raw),p_csrf:csrf,p_op:action,p_slug:slug,p_challenge:cid,p_exact:exact,p_folded:folded}));
+    }
+  }
+  if(p==='/api/v1/admin/solo/events'){
+    if(m==='GET')return adminCall(req,env,'solo_admin','list');
+    if(m==='POST')return adminCall(req,env,'solo_admin','create','',await checkedAdminBody(req,env));
+  }
+  match=p.match(/^\/api\/v1\/admin\/solo\/events\/(c[a-f0-9]{24})(?:\/(edit|publish|cancel|extend|registration|challenge-save|challenge-delete))?$/);
+  if(match){const [,id,op]=match;
+    if(m==='GET'&&!op)return adminCall(req,env,'solo_admin','get',id);
+    if(m==='POST'&&op){
+      const b=await checkedAdminBody(req,env);
+      if(op==='challenge-save'){
+        if(Object.hasOwn(b,'digest')||Object.hasOwn(b,'flagDigest'))fail(400,'VALIDATION_ERROR','Client digests are not accepted.');
+        const flag=b.flagValue;
+        if(!['STATIC_EXACT','STATIC_CASE_INSENSITIVE'].includes(b.flagType)||typeof flag!=='string'||flag.trim().length>256||(!flag.trim()&&!b.id))fail(400,'VALIDATION_ERROR','Enter a valid static flag.');
+        if(flag.trim()){const [a,z]=await flagDigests(env,flag.trim());b.digest=b.flagType==='STATIC_EXACT'?a:z;}
+        delete b.flagValue;
+      }
+      return adminCall(req,env,'solo_admin',op,id,b);
+    }
+  }
+  return null;
+}
 async function handle(req,env){
   const url=new URL(req.url),p=url.pathname,m=req.method;
   if(p!=='/api'&&!p.startsWith('/api/'))return env.ASSETS.fetch(req);
@@ -294,6 +330,7 @@ async function handle(req,env){
     if(param(url,'type',12,'INDIVIDUAL')!=='INDIVIDUAL')fail(503,'STAGING_NOT_MIGRATED','Team scoring is not migrated yet.');
     return rpcResult(await rpc(env,'practice_board',{p_hash:await sessionHash(req),p_page:intParam(url,'page',1,10000),p_limit:intParam(url,'limit',25,100)}));
   }
+  const solo=await soloRoutes(req,env,url);if(solo)return solo;
   const participant=await participantRoutes(req,env,url);if(participant)return participant;
   const content=await contentRoutes(req,env,url);if(content)return content;
   const managed=await adminRoutes(req,env,url);if(managed)return managed;

@@ -66,6 +66,7 @@ export function Navbar() {
           </Link>
 
           <nav className="dl-nav-actions" aria-label="Primary actions">
+            <NavLink to="/competitions" className="dl-hide-mobile">EVENTS</NavLink>
             <NavLink to="/challenges">CHALLENGES</NavLink>
             <NavLink to="/leaderboard">SCOREBOARD</NavLink>
             {user ? (
@@ -143,9 +144,6 @@ export function Navbar() {
                 </Link>
                 <Link to="/competitions" className="dl-drawer-link" onClick={() => setDrawerOpen(false)}>
                   COMPETITIONS
-                </Link>
-                <Link to="/teams" className="dl-drawer-link" onClick={() => setDrawerOpen(false)}>
-                  TEAMS
                 </Link>
                 <Link to="/challenges" className="dl-drawer-link" onClick={() => setDrawerOpen(false)}>
                   CHALLENGES
