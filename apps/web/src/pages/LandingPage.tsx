@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { LinkButton } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
 import { AkatsukiCloud } from '../components/ui/AkatsukiCloud';
-import { StrawLabsLogo, StrawLabsMark } from '../components/ui/StrawLabsLogo';
+import { StrawHat } from '../components/ui/StrawHat';
 import { StatusBanner } from '../components/ui/StatusBanner';
 import { useAuth } from '../context/AuthContext';
 import { apiFetch } from '../lib/api';
@@ -77,7 +77,10 @@ export function LandingPage() {
         <div className="dl-container dl-landing-hero-inner">
           <div className="dl-landing-hero-copy">
             <h1 className="dl-landing-hero-title">
-              <StrawLabsLogo size={195} className="dl-brand-hero" />
+              <span className="dl-wordmark">
+                <span className="dl-wordmark-straw">STRAW</span>
+                <span className="dl-wordmark-labs">LABS</span>
+              </span>
             </h1>
 
             <p className="dl-landing-lede">
@@ -110,7 +113,7 @@ export function LandingPage() {
           </div>
 
           <div className="dl-landing-emblem" aria-hidden="true">
-            <StrawLabsMark size={340} className="dl-landing-brand-mark" />
+            <StrawHat className="dl-landing-hat" />
           </div>
         </div>
 

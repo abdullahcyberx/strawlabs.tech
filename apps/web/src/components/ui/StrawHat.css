@@ -1,0 +1,86 @@
+.dl-hat3d {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 580 / 430;
+}
+
+.dl-hat3d-glow {
+  position: absolute;
+  bottom: 4%;
+  left: 50%;
+  width: 88%;
+  aspect-ratio: 1;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 50% 60%,
+    rgba(255, 122, 24, 0.24),
+    rgba(210, 31, 43, 0.14) 44%,
+    transparent 70%
+  );
+  filter: blur(24px);
+  animation: dl-hat-breathe 7s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.dl-hat3d-shadow {
+  position: absolute;
+  bottom: 2%;
+  left: 50%;
+  width: 64%;
+  height: 11%;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.72), transparent 72%);
+  filter: blur(8px);
+  pointer-events: none;
+}
+
+.dl-hat3d-canvas {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+  cursor: grab;
+  touch-action: pan-y;
+}
+
+.dl-hat3d.is-dragging .dl-hat3d-canvas {
+  cursor: grabbing;
+}
+
+.dl-hat3d-fallback {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 1;
+  transition: opacity 500ms ease;
+  filter: drop-shadow(0 18px 26px rgba(0, 0, 0, 0.45));
+}
+
+.dl-hat3d.is-webgl .dl-hat3d-fallback {
+  opacity: 0;
+  pointer-events: none;
+}
+
+@keyframes dl-hat-breathe {
+  0%,
+  100% {
+    opacity: 0.6;
+    transform: translateX(-50%) scale(0.95);
+  }
+  50% {
+    opacity: 1;
+    transform: translateX(-50%) scale(1.06);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dl-hat3d-glow {
+    animation: none !important;
+  }
+}
