@@ -57,7 +57,7 @@ END $$;
 CREATE OR REPLACE FUNCTION strawlabs_edge.edge_announcements(p_hash text,p_csrf text,p_op text,p_id text,p_data jsonb) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
 DECLARE s jsonb;uid text;aid text;a public."Announcement"%ROWTYPE; title_text text; body_text text; pinned boolean;
 BEGIN
- IF p_op='list' THEN RETURN jsonb_build_object('announcements',coalesce((SELECT jsonb_agg(to_jsonb(q) ORDER BY q."isPinned" DESC,q."publishedAt" DESC) FROM (SELECT ann.id,ann.title,ann.body,ann."isPinned",ann."publishedAt",jsonb_build_object('username',u.username,'displayName',u."displayName") author FROM public."Announcement" ann JOIN public."User" u ON u.id=ann."authorId" WHERE ann."competitionId" IS NULL AND ann."publishedAt"<=timezone('UTC',now()) ORDER BY ann."isPinned" DESC,ann."publishedAt" DESC,ann.id LIMIT 50)q),'[]'::jsonb)); END IF;
+ IF p_op='list' THEN RETURN jsonb_build_object('announcements',coalesce((SELECT jsonb_agg(to_jsonb(q) ORDER BY q."isPinned" DESC,q."publishedAt" DESC,q.id) FROM (SELECT ann.id,ann.title,ann.body,ann."isPinned",ann."publishedAt",jsonb_build_object('username',u.username,'displayName',u."displayName") author FROM public."Announcement" ann JOIN public."User" u ON u.id=ann."authorId" WHERE ann."competitionId" IS NULL AND ann."publishedAt"<=timezone('UTC',now()) ORDER BY ann."isPinned" DESC,ann."publishedAt" DESC,ann.id LIMIT 50)q),'[]'::jsonb)); END IF;
  IF p_op NOT IN ('create','edit','delete') THEN RETURN strawlabs_private.problem(400,'VALIDATION_ERROR','Invalid announcement operation.'); END IF;
  PERFORM pg_advisory_xact_lock(77131003);
  s:=strawlabs_private.session_data(p_hash);IF s IS NULL THEN RETURN strawlabs_private.problem(401,'UNAUTHORIZED','Login required.'); END IF;
@@ -68,7 +68,7 @@ BEGIN
  title_text:=coalesce(p_data->>'title',a.title);body_text:=coalesce(p_data->>'body',a.body);
  IF NOT coalesce(length(trim(title_text)) BETWEEN 3 AND 120 AND length(body_text) BETWEEN 1 AND 5000,false) OR (p_data ? 'isPinned' AND jsonb_typeof(p_data->'isPinned') IS DISTINCT FROM 'boolean') THEN RETURN strawlabs_private.problem(400,'VALIDATION_ERROR','Invalid announcement details.'); END IF;
  pinned:=coalesce((p_data->>'isPinned')::boolean,a."isPinned",false);
- IF p_op='create' THEN aid:=strawlabs_private.new_id();INSERT INTO public."Announcement"(id,"authorId",title,body,"isPinned","updatedAt") VALUES(aid,uid,title_text,body_text,pinned,timezone('UTC',now())); ELSE aid:=a.id;UPDATE public."Announcement" SET title=title_text,body=body_text,"isPinned"=pinned,"updatedAt"=timezone('UTC',now()) WHERE id=aid; END IF;
+ IF p_op='create' THEN aid:=strawlabs_private.new_id();INSERT INTO public."Announcement"(id,"authorId",title,body,"isPinned","publishedAt","updatedAt") VALUES(aid,uid,title_text,body_text,pinned,date_trunc('milliseconds',timezone('UTC',now())),timezone('UTC',now())); ELSE aid:=a.id;UPDATE public."Announcement" SET title=title_text,body=body_text,"isPinned"=pinned,"updatedAt"=timezone('UTC',now()) WHERE id=aid; END IF;
  PERFORM strawlabs_private.admin_audit(uid,'SYSTEM',CASE WHEN p_op='create' THEN 'ANNOUNCEMENT_CREATED' ELSE 'ANNOUNCEMENT_UPDATED' END,'Announcement',aid);
  RETURN jsonb_build_object('announcement', (SELECT jsonb_build_object('id',x.id,'title',x.title,'body',x.body,'isPinned',x."isPinned",'publishedAt',x."publishedAt") FROM public."Announcement" x WHERE id=aid));
 END $$;

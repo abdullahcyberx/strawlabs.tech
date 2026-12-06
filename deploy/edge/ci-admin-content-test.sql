@@ -7,6 +7,9 @@ INSERT INTO auth.users VALUES('00000000-0000-4000-8000-000000000020','admin@exam
 INSERT INTO public."User"(id,username,"displayName",email,"passwordHash","updatedAt") VALUES('c000000000000000000000020','ciadmin','CI Admin','admin@example.invalid','SUPABASE_AUTH_ONLY',now());
 INSERT INTO strawlabs_private.auth_link VALUES('00000000-0000-4000-8000-000000000020','c000000000000000000000020');
 INSERT INTO public."UserRole"("userId","roleId") SELECT 'c000000000000000000000020',id FROM public."Role" WHERE name IN ('SUPER_ADMIN','PARTICIPANT');
+-- A future pinned announcement must remain private until its publication time.
+INSERT INTO public."Announcement"(id,"authorId",title,body,"isPinned","publishedAt","updatedAt")
+VALUES('ci-future-announcement','c000000000000000000000020','CI future notice','Not yet public',true,timezone('UTC',now())+interval '1 day',timezone('UTC',now()));
 SET ROLE service_role;
 DO $$ DECLARE j jsonb; ah text:=repeat('a',64); ac text:=repeat('b',64); ph text:=repeat('4',64); pc text:=repeat('5',64); cid text; hid text; aid text; nid text; uid text;
 BEGIN
@@ -41,7 +44,12 @@ BEGIN
  IF strawlabs_edge.admin_users(ah,NULL,'get',uid,'{}')->'user' IS NULL THEN RAISE EXCEPTION 'User detail failed'; END IF;
  IF strawlabs_edge.admin_users(ah,ac,'ban','c000000000000000000000020','{"reason":"CI protection check"}')->>'httpStatus' IS DISTINCT FROM '403' THEN RAISE EXCEPTION 'Super admin protection failed'; END IF;
  j:=strawlabs_edge.edge_announcements(ah,ac,'create','','{"title":"CI notice","body":"Only a test","isPinned":true}');IF j#>>'{announcement,id}' IS NULL THEN RAISE EXCEPTION 'Announcement create failed: %',j; END IF;
- IF strawlabs_edge.edge_announcements(NULL,NULL,'list','','{}')#>>'{announcements,0,title}' IS DISTINCT FROM 'CI notice' THEN RAISE EXCEPTION 'Announcement list failed'; END IF;
+ -- Exact precision regression: a newly published row must not round into the future.
+ IF (j#>>'{announcement,publishedAt}')::timestamp IS DISTINCT FROM date_trunc('milliseconds',timezone('UTC',now())) THEN RAISE EXCEPTION 'Announcement publication timestamp precision incorrect: %',j; END IF;
+ aid:=j#>>'{announcement,id}';
+ j:=strawlabs_edge.edge_announcements(NULL,NULL,'list','','{}');
+ IF j#>>'{announcements,0,id}' IS DISTINCT FROM aid OR j#>>'{announcements,0,title}' IS DISTINCT FROM 'CI notice' THEN RAISE EXCEPTION 'Announcement list failed: %',j; END IF;
+ IF EXISTS(SELECT 1 FROM jsonb_array_elements(j->'announcements') v WHERE v->>'id'='ci-future-announcement') THEN RAISE EXCEPTION 'Future announcement exposed'; END IF;
  j:=strawlabs_edge.admin_users(ah,ac,'ban',uid,'{"reason":"CI suspension test"}');IF j#>>'{user,accountStatus}' IS DISTINCT FROM 'BANNED' OR strawlabs_edge.session_get(ph) IS NOT NULL THEN RAISE EXCEPTION 'Ban or revocation failed: %',j; END IF;
  IF strawlabs_edge.admin_users(ah,ac,'restore',uid,'{"reason":"CI restore"}')#>>'{user,accountStatus}' IS DISTINCT FROM 'ACTIVE' THEN RAISE EXCEPTION 'Restore failed'; END IF;
 END $$;
