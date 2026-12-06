@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../components/ui/LoadingIndicator';
 import { useCallback, useEffect, useState } from 'react';
 import { Button, LinkButton } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
@@ -120,7 +121,7 @@ export function AchievementsPage() {
         )}
 
         {loading ? (
-          <div className="dl-label">LOADING ACHIEVEMENTS...</div>
+          <LoadingIndicator label="Loading achievements..." />
         ) : catalog.length === 0 ? (
           <EmptyState
             title="NO ACHIEVEMENTS CONFIGURED"

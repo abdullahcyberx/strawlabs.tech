@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../components/ui/LoadingIndicator';
 import { GlobalAnnouncements } from '../components/GlobalAnnouncements';
 import { useCallback, useEffect, useState } from 'react';
 import { Button, LinkButton } from '../components/ui/Button';
@@ -122,6 +123,7 @@ export function AdminDashboardPage() {
 
           <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
             {user?.permissions.includes('competition:manage') && <LinkButton to="/admin/competitions">CTF EVENT MANAGEMENT</LinkButton>}
+            {user?.roles.includes('SUPER_ADMIN') && user.permissions.includes('user:manage') && <LinkButton to="/admin/recovery" variant="ghost">RECOVERY REQUESTS</LinkButton>}
             {user?.roles.includes('SUPER_ADMIN') && user.permissions.includes('admin:roles:assign') && (
               <LinkButton to="/admin/users/create-admin">CREATE ADMIN</LinkButton>
             )}
@@ -132,7 +134,7 @@ export function AdminDashboardPage() {
             <LinkButton to="/admin/pages" variant="ghost">
               MANAGE PAGES
             </LinkButton>
-            <Button type="button" variant="gold" disabled={loading} onClick={() => void load()}>
+            <Button type="button" variant="gold" loading={loading} disabled={loading} onClick={() => void load()}>
               {loading ? 'REFRESHING...' : 'REFRESH TELEMETRY'}
             </Button>
           </div>
@@ -142,7 +144,7 @@ export function AdminDashboardPage() {
         {user?.permissions.includes('announcement:publish') && <GlobalAnnouncements manage />}
 
         {loading && !data ? (
-          <div className="dl-label">QUERYING DATABASE TELEMETRY...</div>
+          <LoadingIndicator label="Querying database telemetry..." />
         ) : !data ? (
           <EmptyState
             title="TELEMETRY UNAVAILABLE"

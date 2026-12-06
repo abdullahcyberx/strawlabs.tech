@@ -1,3 +1,4 @@
+﻿import { LoadingIndicator } from '../components/ui/LoadingIndicator';
 import { SoloEventCards } from '../components/SoloEvents';
 import { useEffect, useState } from 'react';
 import { LinkButton } from '../components/ui/Button';
@@ -71,7 +72,7 @@ export function LandingPage() {
           <AkatsukiCloud size={340} className="dl-landing-cloud dl-cloud-a" />
           <AkatsukiCloud size={230} className="dl-landing-cloud dl-cloud-b" />
           <AkatsukiCloud size={180} className="dl-landing-cloud dl-cloud-c" />
-          <span className="dl-landing-kanji">暁</span>
+          <span className="dl-landing-kanji">æš</span>
         </div>
 
         <div className="dl-container dl-landing-hero-inner">
@@ -139,7 +140,7 @@ export function LandingPage() {
             {statItems.map((item) => (
               <Card key={item.label} className="dl-landing-stat">
                 <div className="dl-label">{item.label}</div>
-                <div className="dl-landing-stat-value">{loading ? '—' : item.value}</div>
+                <div className="dl-landing-stat-value">{loading ? <LoadingIndicator label="Loading..." /> : item.value}</div>
                 <div className="dl-landing-stat-line" />
               </Card>
             ))}
@@ -196,3 +197,4 @@ export function LandingPage() {
     </>
   );
 }
+

@@ -6,6 +6,7 @@ import { AkatsukiCloud } from '../ui/AkatsukiCloud';
 import { Footer } from './Footer';
 import { PageContentBlock } from '../ui/PageContentBlock';
 import { Navbar } from './Navbar';
+import { RequestIndicator } from '../ui/LoadingIndicator';
 
 export function PageLayout({ children }: { children: React.ReactNode }) {
   const { pathname } = useLocation();
@@ -47,6 +48,7 @@ export function PageLayout({ children }: { children: React.ReactNode }) {
         {slot[pathname]&&<PageContentBlock slug={slot[pathname]} />}
       </main>
       <Footer />
+      <RequestIndicator />
     </div>
   );
 }

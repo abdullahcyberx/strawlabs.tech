@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../components/ui/LoadingIndicator';
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Difficulties } from '@strawlabs/shared';
@@ -215,7 +216,7 @@ export function ChallengesCatalogPage() {
 
         <div style={{ marginTop: '32px' }}>
           {loading ? (
-            <div className="dl-label">LOADING CHALLENGES...</div>
+            <LoadingIndicator label="Loading challenges..." />
           ) : challenges.length === 0 ? (
             <EmptyState
               title="NO ACCESSIBLE CHALLENGES FOUND"

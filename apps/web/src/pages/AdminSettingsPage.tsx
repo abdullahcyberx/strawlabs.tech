@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../components/ui/LoadingIndicator';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
@@ -173,8 +174,10 @@ export function AdminSettingsPage() {
         {error && <StatusBanner kind="error" message={error} />}
         {notice && <StatusBanner kind="success" message={notice} />}
 
-        {loading || !form ? (
-          <div className="dl-label">LOADING PLATFORM SETTINGS...</div>
+        {loading ? (
+          <LoadingIndicator label="Loading platform settings..." />
+        ) : !form ? (
+          <p>Platform settings unavailable.</p>
         ) : (
           <Card>
             <form onSubmit={handleSave}>
@@ -337,7 +340,7 @@ export function AdminSettingsPage() {
               )}
 
               <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', alignItems: 'center' }}>
-                <Button type="submit" variant="gold" disabled={busy}>
+                <Button type="submit" variant="gold" loading={busy && !confirmReset} disabled={busy}>
                   {busy ? 'SAVING...' : 'SAVE SETTINGS'}
                 </Button>
                 <Button
@@ -357,7 +360,7 @@ export function AdminSettingsPage() {
                   CONFIRM RESET TO PLATFORM DEFAULTS?
                 </div>
                 <div style={{ display: 'flex', gap: '8px' }}>
-                  <Button type="button" variant="gold" disabled={busy} onClick={() => void handleReset()}>
+                  <Button type="button" variant="gold" loading={busy && confirmReset} disabled={busy} onClick={() => void handleReset()}>
                     CONFIRM RESET
                   </Button>
                   <Button type="button" variant="ghost" onClick={() => setConfirmReset(false)}>

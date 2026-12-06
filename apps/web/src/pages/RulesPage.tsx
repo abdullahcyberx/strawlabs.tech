@@ -1,48 +1,20 @@
+import { LoadingIndicator } from '../components/ui/LoadingIndicator';
 import { SafePageContent } from '../components/ui/SafePageContent';
 import { useEffect, useState } from 'react';
 import { LinkButton } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
 import { apiFetch } from '../lib/api';
 
-const DEFAULT_RULES = [
-  {
-    num: '01',
-    title: 'FAIR PLAY & FLAG INTEGRITY',
-    items: [
-      'Sharing flags, solution write-ups, or unlocked hints across competing individuals or teams during an active competition is strictly prohibited.',
-      'Participants may not register or compete on multiple teams within the same competition.',
-      'Attempted brute-forcing of flag submission endpoints is rate-limited and audited.',
-    ],
-  },
-  {
-    num: '02',
-    title: 'PLATFORM SCOPE & INFRASTRUCTURE',
-    items: [
-      'All StrawLabs challenges use the static Jeopardy downloadable-artifact format. Solve challenges locally on your own workstation.',
-      'Do not run automated scanners, denial-of-service traffic, or exploitation payloads against StrawLabs web servers, APIs, or other participants.',
-      'If you discover a platform vulnerability, submit a report via the Contact page under Security Disclosure.',
-    ],
-  },
-  {
-    num: '03',
-    title: 'TEAMS, ELIGIBILITY & ROSTER LOCKS',
-    items: [
-      'Competitions enforce configured participation modes (INDIVIDUAL, TEAM, or HYBRID) and team size bounds.',
-      'When roster locking is enabled, team memberships cannot be altered once a competition transitions to LIVE.',
-      'Challenge Authors and Competition Organizers cannot earn scored solves on challenges or competitions they author or manage.',
-    ],
-  },
-  {
-    num: '04',
-    title: 'SCORING, HINTS & TIE-BREAKING',
-    items: [
-      'Dynamic challenges decay quadratically from initialPoints toward minPoints as solve counts increase, according to the competition policy.',
-      'First Blood awards bonus points (when enabled) exclusively to the first eligible solver.',
-      'Hint penalties deduct atomically at unlock time and cap at remaining challenge points unless negative scores are explicitly configured.',
-      'Leaderboard ties break by: (1) higher total score, (2) more solved challenges, (3) earlier last solve timestamp.',
-    ],
-  },
+export const SOLO_RULES = [
+ 'Compete individually using one account. Do not share flags, solutions, unlocked hints or accounts during the event.',
+ 'Attack only explicitly designated challenge targets. Do not scan, exploit or disrupt StrawLabs, its API, hosting, or other participants.',
+ 'Submit flags through the event page before the server-side closing time. Do not brute-force submissions.',
+ 'Static and dynamic points, First Blood bonuses and hint deductions follow the challenge settings. Dynamic points can change as more participants solve. Total event points cannot fall below zero.',
+ 'Ranking uses total points, then number of solves, then earliest last solve. Frozen rankings may be provisional until the event ends.',
+ 'Report challenge problems privately using the Report issue button. Do not include flags or solutions in public announcements.',
+ 'Organizers may disqualify accounts for rule violations. Finalized rankings are official.'
 ];
+const DEFAULT_RULES = [{num:'01',title:'SOLO COMPETITION RULES',items:SOLO_RULES}];
 
 export function RulesPage() {
   const [cms, setCms] = useState<{ title: string; content: string; contentFormat?: string } | null>(null);
@@ -88,16 +60,14 @@ export function RulesPage() {
             ))}
           </div>
         ) : (
-          <div className="dl-label">LOADING...</div>
+          <LoadingIndicator label="Loading..." />
         )}
 
         <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', marginTop: '32px' }}>
           <LinkButton to="/competitions" variant="gold">
             BROWSE COMPETITIONS
           </LinkButton>
-          <LinkButton to="/contact" variant="ghost">
-            REPORT AN ISSUE OR QUESTION
-          </LinkButton>
+
         </div>
       </div>
     </section>

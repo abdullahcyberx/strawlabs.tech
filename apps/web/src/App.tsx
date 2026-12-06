@@ -27,7 +27,7 @@ import { LoginPage } from './pages/LoginPage';
 import { NotificationsPage } from './pages/NotificationsPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { RegisterPage } from './pages/RegisterPage';
-import { ResetPasswordPage } from './pages/ResetPasswordPage';
+import { RecoveryQueue } from './components/CompetitionExperience';
 import { RulesPage } from './pages/RulesPage';
 import { VerifyEmailPage } from './pages/VerifyEmailPage';
 
@@ -42,7 +42,7 @@ export function App() {
             <Route path="/register" element={<RegisterPage />} />
             <Route path="/verify-email" element={<VerifyEmailPage />} />
             <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-            <Route path="/reset-password" element={<ResetPasswordPage />} />
+            <Route path="/reset-password" element={<Navigate to="/forgot-password" replace />} />
             <Route
               path="/dashboard"
               element={
@@ -93,6 +93,7 @@ export function App() {
                 </ProtectedRoute>
               }
             />
+            <Route path="/admin/recovery" element={<ProtectedRoute><RecoveryQueue /></ProtectedRoute>} />
             <Route path="/admin/competitions" element={<ProtectedRoute><AdminSoloEventsPage /></ProtectedRoute>} />
             <Route path="/admin/users/create-admin" element={<ProtectedRoute><AdminCreatePage /></ProtectedRoute>} />
             <Route

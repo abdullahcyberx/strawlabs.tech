@@ -147,7 +147,7 @@ export function RegisterPage() {
                 error={fieldErrors.password}
                 required
               />
-              <Button type="submit" disabled={submitting} style={{ width: '100%', marginTop: '8px' }}>
+              <Button type="submit" loading={submitting} disabled={submitting} style={{ width: '100%', marginTop: '8px' }}>
                 {submitting ? 'CREATING ACCOUNT...' : 'CREATE ACCOUNT'}
               </Button>
             </form>

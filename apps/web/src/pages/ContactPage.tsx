@@ -190,7 +190,7 @@ export function ContactPage() {
                 />
               </div>
 
-              <Button type="submit" disabled={submitting} style={{ width: '100%' }}>
+              <Button type="submit" loading={submitting} disabled={submitting} style={{ width: '100%' }}>
                 {submitting ? 'TRANSMITTING...' : 'SEND INQUIRY'}
               </Button>
             </form>

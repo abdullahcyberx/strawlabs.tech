@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../components/ui/LoadingIndicator';
 import { useCallback, useEffect, useState } from 'react';
 import { Card } from '../components/ui/Card';
 import { EmptyState } from '../components/ui/EmptyState';
@@ -122,7 +123,7 @@ export function AdminAnalyticsPage() {
         {error && <StatusBanner kind="error" message={error} />}
 
         {loading && !platform ? (
-          <div className="dl-label">COMPUTING PLATFORM ANALYTICS...</div>
+          <LoadingIndicator label="Computing platform analytics..." />
         ) : (
           platform && (
             <>

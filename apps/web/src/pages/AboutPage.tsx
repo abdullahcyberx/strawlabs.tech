@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../components/ui/LoadingIndicator';
 import { SafePageContent } from '../components/ui/SafePageContent';
 import { useEffect, useState } from 'react';
 import { LinkButton } from '../components/ui/Button';
@@ -54,7 +55,7 @@ export function AboutPage() {
   if (!loaded) {
     return (
       <section className="dl-section" style={{ borderBottom: 'none' }}>
-        <div className="dl-container"><div className="dl-label">LOADING...</div></div>
+        <div className="dl-container"><LoadingIndicator label="Loading..." /></div>
       </section>
     );
   }
