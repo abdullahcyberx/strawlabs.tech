@@ -232,3 +232,8 @@
 @media(max-width:760px){ .dl-nav-actions a[href="/challenges"], .dl-nav-actions a[href="/leaderboard"] { display:none; } }
 @media(max-width:420px){ .dl-nav-actions a[href="/register"] { display:none; } }
 @media(max-width:360px){ .dl-menu-btn span { display:none; } .dl-nav-inner { grid-template-columns:auto minmax(0,1fr) auto; } .dl-brand { justify-self:center; } }
+
+/* Remove unwanted red glow from the sidebar. Match the header background. */
+.dl-drawer-dialog {
+  background: #120f15;
+}
