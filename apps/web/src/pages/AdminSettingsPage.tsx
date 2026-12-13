@@ -1,3 +1,4 @@
+import { AdminTheme } from '../components/PlatformManagement';
 import { LoadingIndicator } from '../components/ui/LoadingIndicator';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Button } from '../components/ui/Button';
@@ -174,6 +175,7 @@ export function AdminSettingsPage() {
         {error && <StatusBanner kind="error" message={error} />}
         {notice && <StatusBanner kind="success" message={notice} />}
 
+        <AdminTheme />
         {loading ? (
           <LoadingIndicator label="Loading platform settings..." />
         ) : !form ? (

@@ -23,6 +23,8 @@ interface SitePageItem {
 
 const EMPTY_FORM = { id: '', slug: '', title: '', content: '', contentFormat: 'MARKDOWN', isPublished: false, sortOrder: 0, hidden:true, requiresAuth:false };
 
+import { AdminMedia } from '../components/PlatformManagement';
+
 export function AdminPagesPage() {
   const { user } = useAuth();
   const canManage = Boolean(user?.roles.some(r=>r==='SUPER_ADMIN'||r==='PLATFORM_ADMIN'));
@@ -144,14 +146,14 @@ export function AdminPagesPage() {
             )}
           </Card>
 
-          <Card>
+          <div><AdminMedia insert={markup=>{if(form.contentFormat!=='HTML'){setError('Select HTML format before inserting an image. Existing Markdown is not converted automatically.');return;}if(form.content.length+markup.length+1>16000){setError('Page content limit reached.');return;}setForm(old=>({...old,content:old.content+'\n'+markup}));}}/><Card>
             <h2 className="dl-feature-title" style={{ fontSize: '20px', marginBottom: '12px' }}>{form.id ? 'EDIT PAGE' : 'CREATE PAGE'}</h2>
             <form onSubmit={savePage} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               <Input label="SLUG (e.g. rules, about, faq)" value={form.slug} onChange={(e) => setForm({ ...form, slug: e.target.value })} disabled={Boolean(form.id)} />
               {form.id&&form.isPublished&&<a href={'/pages/'+form.slug} target="_blank" rel="noopener noreferrer">OPEN PUBLISHED PAGE</a>}
               <Input label="TITLE" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
               <div className="dl-field">
-                <label className="dl-label">CONTENT FORMAT<select className="dl-input" value={form.contentFormat} onChange={e=>setForm({...form,contentFormat:e.target.value})}><option value="MARKDOWN">Markdown</option><option value="HTML">HTML code (safe content)</option></select></label><p>HTML supports headings, paragraphs, lists, tables and code. Scripts, styles, links, images and form controls are not rendered.</p>
+                <label className="dl-label">CONTENT FORMAT<select className="dl-input" value={form.contentFormat} onChange={e=>setForm({...form,contentFormat:e.target.value})}><option value="MARKDOWN">Markdown</option><option value="HTML">HTML code (safe content)</option></select></label><p>HTML supports headings, paragraphs, lists, tables and code. Images from the public media library are supported. Scripts, styles, external images and form controls are not rendered.</p>
                 <textarea className="dl-input" style={{ minHeight: '260px', fontFamily: 'monospace' }} value={form.content} maxLength={16000} onChange={(e) => setForm({ ...form, content: e.target.value })} />
               </div>
               <h3 className="dl-feature-title">LIVE PREVIEW</h3><Card><SafePageContent content={form.content} format={form.contentFormat}/></Card><Input label="SORT ORDER" type="number" value={String(form.sortOrder)} onChange={(e) => setForm({ ...form, sortOrder: Number(e.target.value || 0) })} />
@@ -165,7 +167,7 @@ export function AdminPagesPage() {
                 {form.id && <Button type="button" variant="ghost" disabled={busy} onClick={() => void deletePage()}>DELETE</Button>}
               </div>
             </form>
-          </Card>
+          </Card></div>
         </div>
       </div>
     </section>

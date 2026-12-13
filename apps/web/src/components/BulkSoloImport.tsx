@@ -6,7 +6,7 @@ export type ImportRow={title:string;description:string;category:string;difficult
 const sample=JSON.stringify([{title:'Example challenge',description:'Replace this description.',category:'Cryptography',difficulty:'EASY',initialPoints:100,flagValue:'REPLACE_WITH_REAL_FLAG'}],null,2);
 export function parseBulk(text:string,existing:string[]):ImportRow[]{
  if(text.length>150000)throw Error('Import exceeds 150,000 characters.');
- const arr:unknown=JSON.parse(text);if(!Array.isArray(arr)||arr.length<1||arr.length>20)throw Error('Provide a JSON array of 1–20 challenges.');
+ const parsed:unknown=JSON.parse(text);const template=parsed&&typeof parsed==='object'&&!Array.isArray(parsed)?parsed as Record<string,unknown>:null;const arr:unknown=template?.type==='strawlabs-event-template'&&template.version===1?template.challenges:parsed;if(!Array.isArray(arr)||arr.length<1||arr.length>20)throw Error('Provide a JSON array of 1–20 challenges.');
  if(existing.length+arr.length>100)throw Error('Maximum 100 challenges per event.');
  const seen=new Set(existing.map(x=>x.trim().toLowerCase()));
  return arr.map((raw:unknown,i)=>{

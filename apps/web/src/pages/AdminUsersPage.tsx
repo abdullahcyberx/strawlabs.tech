@@ -6,6 +6,7 @@ import { Card } from '../components/ui/Card';
 import { EmptyState } from '../components/ui/EmptyState';
 import { Input } from '../components/ui/Input';
 import { StatusBanner } from '../components/ui/StatusBanner';
+import { AdminUserHistory } from '../components/PlatformManagement';
 import { AdminParticipantPasswordReset } from '../components/AdminParticipantPasswordReset';
 import { useAuth } from '../context/AuthContext';
 import { ApiClientError, apiFetch } from '../lib/api';
@@ -338,6 +339,7 @@ export function AdminUsersPage() {
           )}
         </div>
 
+        {selectedUser && <AdminUserHistory key={selectedUser.id} id={selectedUser.id} editable={Boolean(user?.id!==selectedUser.id&&!selectedUser.roles.includes('SUPER_ADMIN')&&(!selectedUser.roles.includes('PLATFORM_ADMIN')||user?.roles.includes('SUPER_ADMIN')))} refresh={async()=>{await Promise.all([loadUsers(),inspectUser(selectedUser.id)]);}}/>}
         {/* Selected User Inspector */}
         {selectedUser && user?.roles.includes('SUPER_ADMIN') && canManageUsers && selectedUser.accountStatus==='ACTIVE' && selectedUser.roles.length===1 && selectedUser.roles[0]==='PARTICIPANT' && <AdminParticipantPasswordReset key={selectedUser.id} userId={selectedUser.id} username={selectedUser.username}/>}
         {selectedUser && (
@@ -426,7 +428,7 @@ export function AdminUsersPage() {
                     {selectedUser.accountStatus === 'ACTIVE' && (
                       <>
                         <Button type="button" variant="ghost" onClick={() => setPendingAction('SUSPEND')}>
-                          SUSPEND ACCOUNT
+                          DEACTIVATE / SUSPEND ACCOUNT
                         </Button>
                         <Button type="button" variant="ghost" onClick={() => setPendingAction('BAN')}>
                           BAN ACCOUNT
@@ -436,7 +438,7 @@ export function AdminUsersPage() {
                     {(selectedUser.accountStatus === 'SUSPENDED' ||
                       selectedUser.accountStatus === 'BANNED') && (
                       <Button type="button" variant="gold" onClick={() => setPendingAction('RESTORE')}>
-                        RESTORE ACCOUNT
+                        REACTIVATE / UNBAN ACCOUNT
                       </Button>
                     )}
                   </div>

@@ -391,6 +391,27 @@ async function soloRoutes(req,env,url){
   }
   return null;
 }
+// Stage 10: fixed operation mapping, no caller-selected RPC name.
+async function platformManagementRoutes(req,env,url){
+ const p=url.pathname,m=req.method;
+ if(p==='/api/v1/platform/appearance'&&m==='GET')return rpcResult(await rpc(env,'platform_appearance'));
+ const media=p.match(/^\/api\/v1\/page-media\/([a-zA-Z0-9_-]{1,64})$/);
+ if(media&&m==='GET'){
+  const r=await rpc(env,'page_media_read',{p_id:media[1]});
+  if(!r||!['image/png','image/jpeg','image/webp'].includes(r.mime)||typeof r.content!=='string'||r.content.length>349528)fail(404,'NOT_FOUND','Image unavailable.');
+  const data=Uint8Array.from(atob(r.content),c=>c.charCodeAt(0));
+  if(data.length<12||data.length>262144)fail(404,'NOT_FOUND','Image unavailable.');
+  return new Response(data,{headers:{...API_SECURITY,'Content-Type':r.mime,'Content-Disposition':'inline'}});
+ }
+ const match=p.match(/^\/api\/v1\/admin\/platform-v10\/(user-history|user-edit|awards|award-create|event-export|theme-save|media-list|media-create|media-delete)(?:\/([a-zA-Z0-9_-]{1,64}))?$/);
+ if(!match)return null;
+ const op=match[1],id=match[2]||'',read=['user-history','awards','event-export','media-list'].includes(op);
+ if(m!==(read?'GET':'POST'))return null;
+ if(!cookie(req))fail(401,'UNAUTHORIZED','Login required.');
+ let csrf=null,b={};
+ if(!read){origin(req);const s=await session(req,env);csrf=req.headers.get('X-CSRF-Token');if(!secureEq(csrf,s.csrfToken))fail(403,'CSRF_INVALID','Invalid CSRF token.');if(!s.user.roles.some(r=>['SUPER_ADMIN','PLATFORM_ADMIN'].includes(r)))fail(403,'FORBIDDEN','Administrator required.');b=await body(req,op==='media-create'?360000:4096);}
+ return rpcResult(await rpc(env,'admin_platform_v10',{p_hash:await sessionHash(req),p_csrf:csrf,p_op:op,p_id:id,p_data:b}));
+}
 async function handle(req,env){
   const url=new URL(req.url),p=url.pathname,m=req.method;
   if(p!=='/api'&&!p.startsWith('/api/'))return env.ASSETS.fetch(req);
@@ -449,6 +470,7 @@ async function handle(req,env){
     if(param(url,'type',12,'INDIVIDUAL')!=='INDIVIDUAL')fail(503,'STAGING_NOT_MIGRATED','Team scoring is not migrated yet.');
     return rpcResult(await rpc(env,'practice_board',{p_hash:await sessionHash(req),p_page:intParam(url,'page',1,10000),p_limit:intParam(url,'limit',25,100)}));
   }
+  const platformV10=await platformManagementRoutes(req,env,url);if(platformV10)return platformV10;
   const experience=await experienceRoutes(req,env,url);if(experience)return experience;
   const solo=await soloRoutes(req,env,url);if(solo)return solo;
   const participant=await participantRoutes(req,env,url);if(participant)return participant;

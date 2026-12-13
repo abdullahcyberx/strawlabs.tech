@@ -151,6 +151,18 @@ jobs:
           name: strawlabs-admin-controls-sql
           path: deploy/edge/stage9-admin-controls.sql
           retention-days: 7
+      - name: Validate platform management and score adjustments
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f deploy/edge/stage10-platform-management.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f deploy/edge/ci-security-boundary-test.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f deploy/edge/ci-platform-management-test.sql
+          node --test deploy/edge/platform-management.test.mjs
+          npm exec -w apps/web -- vitest run src/components/BulkSoloImport.test.ts src/components/ui/SafeMarkdown.security.test.ts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: strawlabs-platform-management-sql
+          path: deploy/edge/stage10-platform-management.sql
+          retention-days: 7
       - name: Build original frontend with migrated controls
         run: npm run build:shared && npm run build:web && test -s apps/web/dist/_headers
       - name: Test competition import validation

@@ -11,6 +11,11 @@ function render(node: Node, key: string, depth: number, budget: { remaining: num
   const el = node as Element;
   if (el.namespaceURI !== 'http://www.w3.org/1999/xhtml') return null;
   const tag = el.localName;
+  if (tag === 'img') {
+    const src=el.getAttribute('src')||'';
+    if(!/^\/api\/v1\/page-media\/[a-zA-Z0-9_-]{1,64}$/.test(src))return null;
+    return <img key={key} className="pm-page-image" src={src} alt={(el.getAttribute('alt')||'').slice(0,120)} loading="lazy"/>;
+  }
   if (!tags.has(tag)) return null;
   const props = { key };
   if (tag === 'br' || tag === 'hr') return React.createElement(tag, props);
