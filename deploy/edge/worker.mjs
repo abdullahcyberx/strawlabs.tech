@@ -127,26 +127,46 @@ async function flagDigests(env,flag){
  const enc=new TextEncoder();const key=await crypto.subtle.importKey('raw',enc.encode(env.FLAG_HMAC_PEPPER),{name:'HMAC',hash:'SHA-256'},false,['sign']);
  const [exact,folded]=await Promise.all([flag,flag.toLowerCase()].map(v=>crypto.subtle.sign('HMAC',key,enc.encode(v))));return [hex(exact),hex(folded)];
 }
+// Saved flags are encrypted with a separate server-only key. HMAC remains the scoring authority.
+async function savedFlagKey(env){
+ const k=env.FLAG_ENCRYPTION_KEY;if(typeof k!=='string'||! /^[a-f0-9]{64}$/i.test(k))fail(503,'FLAG_VAULT_KEY_MISSING','Flag display key is not configured.');
+ return crypto.subtle.importKey('raw',Uint8Array.from(k.match(/../g),s=>parseInt(s,16)),{name:'AES-GCM'},false,['encrypt','decrypt']);
+}
+const flagAAD=(type,digest)=>new TextEncoder().encode('strawlabs-saved-flag-v1:'+type+':'+digest);
+async function sealFlag(env,flag,type,digest){const iv=crypto.getRandomValues(new Uint8Array(12));const data=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:flagAAD(type,digest)},await savedFlagKey(env),new TextEncoder().encode(flag));return 'v1:'+hex(iv)+':'+hex(data);}
+async function openFlag(env,r){
+ if(!r||typeof r.envelope!=='string'||!/^v1:[a-f0-9]{24}:[a-f0-9]{34,2080}$/.test(r.envelope)||!['STATIC_EXACT','STATIC_CASE_INSENSITIVE'].includes(r.flagType)||! /^[a-f0-9]{64}$/.test(r.digest))fail(503,'FLAG_VAULT_INVALID','Saved flag could not be read.');
+ const [,iv,ct]=r.envelope.split(':');const bytes=s=>Uint8Array.from(s.match(/../g),v=>parseInt(v,16));
+ const key=await savedFlagKey(env);let flag;try{flag=new TextDecoder('utf-8',{fatal:true}).decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes(iv),additionalData:flagAAD(r.flagType,r.digest)},key,bytes(ct)));}catch{fail(503,'FLAG_VAULT_INVALID','Saved flag could not be read.');}
+ const [a,b]=await flagDigests(env,flag);if(!secureEq(r.digest,r.flagType==='STATIC_EXACT'?a:b))fail(503,'FLAG_VAULT_INVALID','Saved flag could not be verified.');return flag;
+}
+async function savedFlagRoute(req,env,scope,id,op){
+ origin(req);const s=await session(req,env),csrf=req.headers.get('X-CSRF-Token');if(!secureEq(csrf,s.csrfToken))fail(403,'CSRF_INVALID','Invalid CSRF token.');
+ if(!s.user.roles.some(r=>['SUPER_ADMIN','PLATFORM_ADMIN'].includes(r)))fail(403,'FORBIDDEN','Administrator required.');
+ const args={p_hash:await sessionHash(req),p_csrf:csrf,p_scope:scope,p_id:id,p_op:op,p_data:{}};
+ if(op==='record'){const b=await body(req);if(typeof b.flagValue!=='string'||!b.flagValue.trim()||b.flagValue.trim().length>256)fail(400,'VALIDATION_ERROR','Enter the original flag.');const flag=b.flagValue.trim();const [a,z]=await flagDigests(env,flag);args.p_data={exact:a,folded:z,exactEnvelope:await sealFlag(env,flag,'STATIC_EXACT',a),foldedEnvelope:await sealFlag(env,flag,'STATIC_CASE_INSENSITIVE',z)};}
+ const r=await rpc(env,'admin_saved_flag',args);if(r?.error)return rpcResult(r);if(op==='record')return rpcResult(r);if(r?.available===false)return json({available:false});return json({available:true,flagValue:await openFlag(env,r)});
+}
 // Stage 3: fixed-route RPC dispatch. Database functions independently enforce role, ownership and CSRF.
 async function adminCall(req,env,name,op,id='',data={}){
   const raw=cookie(req);if(!raw)fail(401,'UNAUTHORIZED','Login required.');
   const write=!['GET','HEAD'].includes(req.method);let csrf=null;
   if(write){origin(req);csrf=req.headers.get('X-CSRF-Token');if(!validToken(csrf))fail(403,'CSRF_INVALID','Invalid CSRF token.');}
   const args={p_hash:await hash(raw)};
-  if(name==='admin_challenge'||name==='admin_users'||name==='notifications_access'||name==='admin_settings'||name==='edge_admin_hint'||name==='edge_participant_hint'||name==='edge_attachment_access'||name==='edge_announcements'||name==='solo_admin'||name==='edge_pages'||name==='solo_ops'||name==='competition_experience')Object.assign(args,{p_csrf:csrf,p_op:op,p_id:id,p_data:data});
+  if(name==='admin_challenge'||name==='admin_users'||name==='notifications_access'||name==='admin_settings'||name==='edge_admin_hint'||name==='edge_participant_hint'||name==='edge_attachment_access'||name==='edge_announcements'||name==='solo_admin'||name==='edge_pages'||name==='solo_ops'||name==='competition_experience'||name==='admin_flag_write'||name==='admin_event_delete')Object.assign(args,{p_csrf:csrf,p_op:op,p_id:id,p_data:data});
   if(name==='admin_audit_list')args.p_data=data;
   return rpcResult(await rpc(env,name,args));
 }
 async function checkedAdminBody(req,env,flagMode=false){
   // Reject unauthenticated and cross-site requests before parsing or hashing flags.
   origin(req);const s=await session(req,env);if(!secureEq(req.headers.get('X-CSRF-Token'),s.csrfToken))fail(403,'CSRF_INVALID','Invalid CSRF token.');
-  const b=await body(req,32768);if(flagMode){
+  const b=await body(req,32768);if(Object.hasOwn(b,'flagEnvelope'))fail(400,'VALIDATION_ERROR','Client flag envelopes are not accepted.');if(flagMode){
     const f=b.flagConfig??(Object.hasOwn(b,'flagValue')?{flagType:b.flagType,flagValue:b.flagValue}:null);
     if(Object.hasOwn(b,'digest')||Object.hasOwn(b,'flagDigest')||(!f&&Object.hasOwn(b,'flagType')))fail(400,'VALIDATION_ERROR','Raw flag configuration required.');
     if(f!==null){if(!s.user.permissions.includes('challenge:flag:configure'))fail(403,'FORBIDDEN','Flag configuration permission required.');
       if(!f||!['STATIC_EXACT','STATIC_CASE_INSENSITIVE'].includes(f.flagType)||typeof f.flagValue!=='string'||!f.flagValue.trim()||f.flagValue.trim().length>256)fail(400,'VALIDATION_ERROR','Only static flags of up to 256 characters are supported.');
       const [exact,folded]=await flagDigests(env,f.flagValue.trim());
-      delete b.flagConfig;delete b.flagValue;delete b.dynamicPattern;b.flagType=f.flagType;b.digest=f.flagType==='STATIC_EXACT'?exact:folded;
+      delete b.flagConfig;delete b.flagValue;delete b.dynamicPattern;b.flagType=f.flagType;b.digest=f.flagType==='STATIC_EXACT'?exact:folded;b.flagEnvelope=await sealFlag(env,f.flagValue.trim(),b.flagType,b.digest);
     }
   }
   return b;
@@ -202,11 +222,11 @@ async function adminRoutes(req,env,url){
   if(m==='GET'&&p==='/api/v1/admin/challenges')return adminCall(req,env,'admin_challenge','list');
   let match=p.match(/^\/api\/v1\/admin\/challenges\/([a-zA-Z0-9_-]{1,64})$/);
   if(m==='GET'&&match)return adminCall(req,env,'admin_challenge','get',match[1]);
-  if(m==='POST'&&p==='/api/v1/challenges')return adminCall(req,env,'admin_challenge','create','',await checkedAdminBody(req,env,true));
+  if(m==='POST'&&p==='/api/v1/challenges'){const b=await checkedAdminBody(req,env,true);return adminCall(req,env,b.flagEnvelope?'admin_flag_write':'admin_challenge',b.flagEnvelope?'practice-create':'create','',b);}
   match=p.match(/^\/api\/v1\/challenges\/([a-zA-Z0-9_-]{1,64})(?:\/(transition|flag))?$/);
   if(match){
     const op=(!match[2]&&m==='PATCH')?'edit':(!match[2]&&m==='DELETE')?'delete':(match[2]==='transition'&&m==='POST')?'transition':(match[2]==='flag'&&['POST','PUT'].includes(m))?'flag':null;
-    if(op)return adminCall(req,env,'admin_challenge',op,match[1],op==='delete'?{}:await checkedAdminBody(req,env,op==='flag'));
+    if(op){const b=op==='delete'?{}:await checkedAdminBody(req,env,op==='flag');return adminCall(req,env,b.flagEnvelope?'admin_flag_write':'admin_challenge',b.flagEnvelope?'practice-flag':op,match[1],b);}
   }
   const resetMatch=p.match(/^\/api\/v1\/admin\/users\/([a-zA-Z0-9_-]{1,64})\/password-reset$/);
   if(m==='POST'&&resetMatch)return resetParticipantPassword(req,env,resetMatch[1]);
@@ -300,9 +320,9 @@ async function experienceRoutes(req,env,url){
    const textOk=(v,min,max)=>typeof v==='string'&&v.trim().length>=min&&v.length<=max;
    const numberOk=(v,min,max)=>Number.isInteger(v)&&v>=min&&v<=max;
    if(!textOk(r.title,3,120)||!textOk(r.description,1,8000)||!textOk(r.category,1,48)||!textOk(r.connectionInfo,0,1000)||!['BEGINNER','EASY','MEDIUM','HARD','EXPERT'].includes(r.difficulty)||!['STATIC','DYNAMIC'].includes(r.scoring)||!numberOk(r.initialPoints,1,10000)||!numberOk(r.minPoints,1,r.initialPoints)||!numberOk(r.decay,1,10000)||!numberOk(r.bonus,0,10000)||!numberOk(r.maxAttempts,0,10000)||(r.scoring==='STATIC'&&r.minPoints!==r.initialPoints))fail(400,'VALIDATION_ERROR','Invalid challenge configuration.');
-   const [a,z]=await flagDigests(env,r.flagValue.trim());const {flagValue,...row}=r;rows.push({...row,digest:r.flagType==='STATIC_EXACT'?a:z});
+   const [a,z]=await flagDigests(env,r.flagValue.trim());const {flagValue,...row}=r;const digest=r.flagType==='STATIC_EXACT'?a:z;rows.push({...row,digest,flagEnvelope:await sealFlag(env,flagValue.trim(),r.flagType,digest)});
   }
-  return rpcResult(await rpc(env,'solo_bulk_import',{p_hash:await sessionHash(req),p_csrf:csrf,p_id:bulk[1],p_rows:rows}));
+  return rpcResult(await rpc(env,'admin_flag_write',{p_hash:await sessionHash(req),p_csrf:csrf,p_op:'event-bulk',p_id:bulk[1],p_data:{rows}}));
  }
  if(p==='/api/v1/admin/recovery'&&m==='GET')return adminCall(req,env,'competition_experience','recovery-list');
  let x=p.match(/^\/api\/v1\/admin\/recovery\/(c[a-f0-9]{24})\/close$/);
@@ -352,7 +372,7 @@ async function soloRoutes(req,env,url){
     if(m==='GET')return adminCall(req,env,'solo_admin','list');
     if(m==='POST')return adminCall(req,env,'solo_admin','create','',await checkedAdminBody(req,env));
   }
-  match=p.match(/^\/api\/v1\/admin\/solo\/events\/(c[a-f0-9]{24})(?:\/(edit|publish|cancel|extend|registration|challenge-save|challenge-delete|challenge-release))?$/);
+  match=p.match(/^\/api\/v1\/admin\/solo\/events\/(c[a-f0-9]{24})(?:\/(edit|publish|cancel|extend|registration|challenge-save|challenge-delete|challenge-release|delete))?$/);
   if(match){const [,id,op]=match;
     if(m==='GET'&&!op)return adminCall(req,env,'solo_admin','get',id);
     if(m==='POST'&&op){
@@ -361,9 +381,11 @@ async function soloRoutes(req,env,url){
         if(Object.hasOwn(b,'digest')||Object.hasOwn(b,'flagDigest'))fail(400,'VALIDATION_ERROR','Client digests are not accepted.');
         const flag=b.flagValue;
         if(!['STATIC_EXACT','STATIC_CASE_INSENSITIVE'].includes(b.flagType)||typeof flag!=='string'||flag.trim().length>256||(!flag.trim()&&!b.id))fail(400,'VALIDATION_ERROR','Enter a valid static flag.');
-        if(flag.trim()){const [a,z]=await flagDigests(env,flag.trim());b.digest=b.flagType==='STATIC_EXACT'?a:z;}
+        if(flag.trim()){const [a,z]=await flagDigests(env,flag.trim());b.digest=b.flagType==='STATIC_EXACT'?a:z;b.flagEnvelope=await sealFlag(env,flag.trim(),b.flagType,b.digest);}
         delete b.flagValue;
       }
+      if(op==='delete')return adminCall(req,env,'admin_event_delete','delete',id,b);
+      if(op==='challenge-save'&&b.flagEnvelope)return adminCall(req,env,'admin_flag_write','event-save',id,b);
       return adminCall(req,env,'solo_admin',op==='challenge-save'?'challenge-save-v2':op,id,b);
     }
   }
@@ -379,7 +401,10 @@ async function handle(req,env){
   }
   if(m==='GET'&&p==='/api/v1/settings/public')return json(await rpc(env,'public_settings'));
   if(m==='GET'&&p==='/api/v1/public/overview')return json(await rpc(env,'public_overview'));
-  if(m==='GET'&&/^\/api\/v1\/pages\/[a-z0-9-]{2,64}$/.test(p)){const page=await rpc(env,'public_page',{p_slug:p.split('/').pop()});if(!page)fail(404,'NOT_FOUND','Page not found');return json(page);}
+  if(m==='GET'&&p==='/api/v1/pages')return rpcResult(await rpc(env,'site_page_navigation',{p_hash:await sessionHash(req)}));
+  if(m==='GET'&&/^\/api\/v1\/pages\/[a-z0-9-]{2,64}$/.test(p)){const page=await rpc(env,'site_page_read',{p_slug:p.split('/').pop(),p_hash:await sessionHash(req)});if(!page)fail(404,'NOT_FOUND','Page not found');return json(page);}
+  const savedFlagMatch=p.match(/^\/api\/v1\/admin\/flags\/(practice|event)\/([a-zA-Z0-9_-]{1,64})\/(view|record)$/);
+  if(m==='POST'&&savedFlagMatch)return savedFlagRoute(req,env,savedFlagMatch[1],savedFlagMatch[2],savedFlagMatch[3]);
   if(p==='/api/v1/admin/pages'){
     if(m==='GET')return adminCall(req,env,'edge_pages','list');
     if(m==='POST')return adminCall(req,env,'edge_pages','create','',await checkedAdminBody(req,env));

@@ -11,6 +11,7 @@ export function Navbar() {
   const [loggingOut, setLoggingOut] = useState(false);
   const logoutInFlight = useRef(false);
   const [unread, setUnread] = useState(0);
+  const [customPages,setCustomPages]=useState<{slug:string;title:string}[]>([]);
   const { user, logout } = useAuth();
   const navigate = useNavigate(), location = useLocation();
   const dialog = useRef<HTMLDialogElement>(null);
@@ -24,7 +25,9 @@ export function Navbar() {
   if (has('user:manage')) adminLinks.push(['/admin/users','User Management']);
   if (user?.roles.includes('SUPER_ADMIN') && has('user:manage')) adminLinks.push(['/admin/recovery','Recovery Requests']);
   if (has('audit:logs:read')) adminLinks.push(['/admin/audit-logs','Audit Logs']);
-  if (has('platform:settings:manage')) adminLinks.push(['/admin/settings','Platform Settings'],['/admin/pages','Pages CMS']);
+  if (has('platform:settings:manage')) adminLinks.push(['/admin/settings','Platform Settings']);
+  if (staff) adminLinks.push(['/admin/pages','Manage Pages']);
+  useEffect(()=>{let active=true;setCustomPages([]);apiFetch<{pages:{slug:string;title:string}[]}>('/api/v1/pages').then(r=>{if(active)setCustomPages(r.pages);}).catch(()=>{});return()=>{active=false;};},[user?.id,location.key]);
   const loadUnread = useCallback(async () => {
     if (!user) { setUnread(0); return; }
     try { const r = await apiFetch<{unreadCount:number}>('/api/v1/notifications?limit=1'); setUnread(r.unreadCount || 0); } catch { /* non-blocking */ }
@@ -40,7 +43,7 @@ export function Navbar() {
     return ()=>{document.body.style.overflow=old;if(d.open)d.close();};
   },[open]);
   async function signOut(){if(logoutInFlight.current)return;logoutInFlight.current=true;setLoggingOut(true);try{await logout();setOpen(false);navigate('/');}catch{setOpen(false);navigate('/');window.alert('Logout could not be confirmed. Close this browser session on shared devices.');}finally{logoutInFlight.current=false;setLoggingOut(false);}}
-  const links: [string,string][] = [['/','Home'],['/competitions','Competitions'],['/challenges','Practice Challenges'],['/leaderboard','Scoreboard'],['/rules','Competition Rules']];
+  const links: [string,string][] = [['/','Home'],['/competitions','Competitions'],['/challenges','Practice Challenges'],['/leaderboard','Scoreboard'],['/rules','Competition Rules'],...customPages.map(p=>['/pages/'+p.slug,p.title] as [string,string])];
   const account: [string,string][] = user ? [['/dashboard','Dashboard'],['/notifications',`Notifications${unread?` (${unread})`:''}`],['/users/'+encodeURIComponent(user.username),'Profile']] : [['/login','Login'],['/register','Register'],['/forgot-password','Forgot Password']];
   const renderLinks=(items:[string,string][])=>items.map(([to,label])=><NavLink key={to} end={to==='/'||to==='/admin'} to={to} className="dl-drawer-link" onClick={()=>setOpen(false)}>{label}</NavLink>);
   return <>
