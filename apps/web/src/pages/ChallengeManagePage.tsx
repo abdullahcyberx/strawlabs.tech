@@ -1,4 +1,5 @@
 import { LoadingIndicator } from '../components/ui/LoadingIndicator';
+import { AdminSavedFlag } from '../components/AdminSavedFlag';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Difficulties, FlagTypes } from '@strawlabs/shared';
 import { Button } from '../components/ui/Button';
@@ -355,7 +356,7 @@ export function ChallengeManagePage() {
 
               <div className="dl-field">
                 <label htmlFor="flag-type" className="dl-label">
-                  FLAG MODE (WRITE-ONLY SERVER STORAGE)
+                  FLAG MODE (ENCRYPTED SERVER STORAGE)
                 </label>
                 <select
                   id="flag-type"
@@ -373,7 +374,7 @@ export function ChallengeManagePage() {
 
               <Input
                 label="EXPECTED FLAG"
-                type="password"
+                type="text" spellCheck={false} autoCapitalize="none"
                 value={flagValue}
                 onChange={(e) => setFlagValue(e.target.value)}
                 autoComplete="off"
@@ -515,9 +516,10 @@ function ChallengeEditor({row,refresh}:{row:AdminChallengeRow;refresh:()=>Promis
       <Input label="EDIT CONNECTION" id={`conn-${row.id}`} value={connectionInfo} onChange={e=>setConnectionInfo(e.target.value)}/>
       <Button type="submit" disabled={busy}>SAVE DETAILS</Button>
     </form>
+    {row.hasFlag&&<AdminSavedFlag scope="practice" id={row.id}/>}
     {editable&&mayFlag&&<form style={{marginTop:'14px'}} onSubmit={e=>{e.preventDefault();void act(async()=>{await apiFetch(`/api/v1/challenges/${row.id}/flag`,{method:'POST',body:JSON.stringify({flagType:flagMode,flagValue:flag})});setFlag('');},'Flag configured.');}}>
       <label className="dl-label" htmlFor={`flag-mode-${row.id}`}>FLAG TYPE</label><select id={`flag-mode-${row.id}`} className="dl-input" value={flagMode} onChange={e=>setFlagMode(e.target.value)}><option>STATIC_EXACT</option><option>STATIC_CASE_INSENSITIVE</option></select>
-      <Input label="NEW FLAG (WRITE ONLY)" id={`flag-${row.id}`} type="password" value={flag} onChange={e=>setFlag(e.target.value)} autoComplete="off" required/><Button type="submit" disabled={busy}>SAVE FLAG</Button>
+      <Input label="NEW FLAG" id={`flag-${row.id}`} type="text" spellCheck={false} autoCapitalize="none" value={flag} onChange={e=>setFlag(e.target.value)} autoComplete="off" required/><Button type="submit" disabled={busy}>SAVE FLAG</Button>
     </form>}
     <h3 className="dl-feature-title" style={{marginTop:'20px'}}>HINTS</h3>
     {hints.map(h=><div key={h.id} style={{padding:'8px 0'}}><strong>{h.sortOrder}. {h.title} ({h.costPoints} PTS)</strong><p style={{whiteSpace:'pre-wrap'}}>{h.content}</p>{editable&&<><Button type="button" variant="ghost" disabled={busy} onClick={()=>setHint({id:h.id,title:h.title,content:h.content,costPoints:h.costPoints,requiresPreviousHint:h.requiresPreviousHint,isAvailable:h.isAvailable})}>EDIT HINT</Button>{' '}<Button type="button" variant="ghost" disabled={busy} onClick={()=>{if(window.confirm('Delete this unused hint?'))void act(async()=>{await apiFetch(`/api/v1/challenges/${row.id}/hints/${h.id}`,{method:'DELETE'});await loadHints();},'Hint deleted.',false);}}>DELETE HINT</Button></>}</div>)}

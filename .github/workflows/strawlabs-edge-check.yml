@@ -141,6 +141,16 @@ jobs:
           name: strawlabs-competition-experience-sql
           path: deploy/edge/stage8-competition-experience.sql
           retention-days: 7
+      - name: Validate admin controls and saved flag security
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f deploy/edge/stage9-admin-controls.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f deploy/edge/ci-security-boundary-test.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f deploy/edge/ci-admin-controls-test.sql
+      - uses: actions/upload-artifact@v4
+        with:
+          name: strawlabs-admin-controls-sql
+          path: deploy/edge/stage9-admin-controls.sql
+          retention-days: 7
       - name: Build original frontend with migrated controls
         run: npm run build:shared && npm run build:web && test -s apps/web/dist/_headers
       - name: Test competition import validation

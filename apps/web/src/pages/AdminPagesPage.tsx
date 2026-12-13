@@ -16,15 +16,20 @@ interface SitePageItem {
   sortOrder: number;
   updatedAt: string;
   contentFormat?: string;
+  hidden?: boolean;
+  requiresAuth?: boolean;
   updatedBy?: { username: string } | null;
 }
 
-const EMPTY_FORM = { id: '', slug: '', title: '', content: '', contentFormat: 'MARKDOWN', isPublished: true, sortOrder: 0 };
+const EMPTY_FORM = { id: '', slug: '', title: '', content: '', contentFormat: 'MARKDOWN', isPublished: false, sortOrder: 0, hidden:true, requiresAuth:false };
 
 export function AdminPagesPage() {
   const { user } = useAuth();
-  const canManage = Boolean(user?.roles.includes('SUPER_ADMIN')&&user.permissions.includes('platform:settings:manage'));
+  const canManage = Boolean(user?.roles.some(r=>r==='SUPER_ADMIN'||r==='PLATFORM_ADMIN'));
   const [pages, setPages] = useState<SitePageItem[]>([]);
+  const [query,setQuery]=useState('');
+  const [status,setStatus]=useState('ALL');
+  const visiblePages=pages.filter(p=>(status==='ALL'||p.isPublished===(status==='PUBLISHED'))&&`${p.slug} ${p.title}`.toLowerCase().includes(query.trim().toLowerCase()));
   const [form, setForm] = useState(EMPTY_FORM);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -58,6 +63,7 @@ export function AdminPagesPage() {
         content: res.page.content,
         contentFormat: res.page.contentFormat||'MARKDOWN',
         isPublished: res.page.isPublished,
+        hidden:res.page.hidden??true,requiresAuth:res.page.requiresAuth??false,
         sortOrder: res.page.sortOrder,
       });
     } catch (err) {
@@ -72,13 +78,13 @@ export function AdminPagesPage() {
       if (form.id) {
         await apiFetch(`/api/v1/admin/pages/${form.id}`, {
           method: 'PATCH',
-          body: JSON.stringify({ title: form.title, content: form.content, contentFormat: form.contentFormat, isPublished: form.isPublished, sortOrder: Number(form.sortOrder) }),
+          body: JSON.stringify({ title: form.title, content: form.content, contentFormat: form.contentFormat, isPublished: form.isPublished, hidden:form.hidden, requiresAuth:form.requiresAuth, sortOrder: Number(form.sortOrder) }),
         });
         setNotice('Page updated.');
       } else {
         await apiFetch('/api/v1/admin/pages', {
           method: 'POST',
-          body: JSON.stringify({ slug: form.slug, title: form.title, content: form.content, contentFormat: form.contentFormat, isPublished: form.isPublished, sortOrder: Number(form.sortOrder) }),
+          body: JSON.stringify({ slug: form.slug, title: form.title, content: form.content, contentFormat: form.contentFormat, isPublished: form.isPublished, hidden:form.hidden, requiresAuth:form.requiresAuth, sortOrder: Number(form.sortOrder) }),
         });
         setNotice('Page created.');
       }
@@ -115,21 +121,23 @@ export function AdminPagesPage() {
     <section className="dl-section" style={{ borderBottom: 'none' }}>
       <div className="dl-container">
         <div className="dl-label">PLATFORM CONTENT</div>
-        <h1 className="dl-section-title" style={{ marginBottom: '24px' }}>PAGES CMS</h1>
+        <h1 className="dl-section-title" style={{ marginBottom: '24px' }}>MANAGE PAGES</h1>
         {error && <StatusBanner kind="error" message={error} />}
         {notice && <StatusBanner kind="success" message={notice} />}
 
         <div className="dl-grid dl-grid-2" style={{ alignItems: 'start' }}>
           <Card>
             <h2 className="dl-feature-title" style={{ fontSize: '20px', marginBottom: '12px' }}>PAGES</h2><p>Built-in content: about, rules, faq. Optional content blocks: home, dashboard, events, challenges, scoreboard, contact. Other slugs appear at /pages/your-slug. Functional controls and security are not replaceable with HTML.</p>
+            <Input label="SEARCH PAGES" value={query} onChange={e=>setQuery(e.target.value)} /><label className="dl-label">STATUS<select className="dl-input" value={status} onChange={e=>setStatus(e.target.value)}><option>ALL</option><option>PUBLISHED</option><option>DRAFT</option></select></label>
             {loading ? <LoadingIndicator label="Loading..." /> : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                {pages.map((p) => (
+                {visiblePages.map((p) => (
                   <button key={p.id} type="button" className="dl-badge" onClick={() => void openPage(p.id)} style={{ cursor: 'pointer', textAlign: 'left', justifyContent: 'space-between', display: 'flex', gap: '8px' }}>
-                    <span>{p.slug} — {p.title}</span>
-                    <span>{p.isPublished ? 'PUBLISHED' : 'DRAFT'}</span>
+                    <span>{p.slug} — {p.title} · {p.contentFormat||'MARKDOWN'}</span>
+                    <span>{p.isPublished ? 'PUBLISHED' : 'DRAFT'}{p.requiresAuth?' · LOGIN REQUIRED':''}{p.hidden?' · HIDDEN':''}</span>
                   </button>
                 ))}
+                {pages.length>0&&visiblePages.length===0&&<div className="dl-label">No matching pages.</div>}
                 {pages.length === 0 && <div className="dl-label">No pages yet. Create rules/about/faq.</div>}
                 <Button type="button" variant="ghost" onClick={() => setForm(EMPTY_FORM)}>NEW PAGE</Button>{['home','dashboard','events','challenges','scoreboard','contact'].filter(slug=>!pages.some(p=>p.slug===slug)).map(slug=><Button key={slug} type="button" variant="ghost" onClick={()=>setForm({...EMPTY_FORM,slug,title:slug.charAt(0).toUpperCase()+slug.slice(1)})}>ADD {slug.toUpperCase()} CONTENT</Button>)}
               </div>
@@ -140,6 +148,7 @@ export function AdminPagesPage() {
             <h2 className="dl-feature-title" style={{ fontSize: '20px', marginBottom: '12px' }}>{form.id ? 'EDIT PAGE' : 'CREATE PAGE'}</h2>
             <form onSubmit={savePage} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               <Input label="SLUG (e.g. rules, about, faq)" value={form.slug} onChange={(e) => setForm({ ...form, slug: e.target.value })} disabled={Boolean(form.id)} />
+              {form.id&&form.isPublished&&<a href={'/pages/'+form.slug} target="_blank" rel="noopener noreferrer">OPEN PUBLISHED PAGE</a>}
               <Input label="TITLE" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
               <div className="dl-field">
                 <label className="dl-label">CONTENT FORMAT<select className="dl-input" value={form.contentFormat} onChange={e=>setForm({...form,contentFormat:e.target.value})}><option value="MARKDOWN">Markdown</option><option value="HTML">HTML code (safe content)</option></select></label><p>HTML supports headings, paragraphs, lists, tables and code. Scripts, styles, links, images and form controls are not rendered.</p>
@@ -150,6 +159,7 @@ export function AdminPagesPage() {
                 <input type="checkbox" checked={form.isPublished} onChange={(e) => setForm({ ...form, isPublished: e.target.checked })} />
                 <span className="dl-label" style={{ color: 'var(--color-white)' }}>PUBLISHED</span>
               </label>
+              {!['about','rules','faq','contact','home','dashboard','events','challenges','scoreboard'].includes(form.slug)&&<><label><input type="checkbox" checked={form.hidden} onChange={e=>setForm({...form,hidden:e.target.checked})}/> Hidden from navigation (direct link still works)</label><label><input type="checkbox" checked={form.requiresAuth} onChange={e=>setForm({...form,requiresAuth:e.target.checked})}/> Require login to view</label></>}
               <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                 <Button type="submit" variant="gold" loading={busy} disabled={busy}>{busy ? 'SAVING...' : 'SAVE PAGE'}</Button>
                 {form.id && <Button type="button" variant="ghost" disabled={busy} onClick={() => void deletePage()}>DELETE</Button>}
