@@ -6,6 +6,7 @@ import { AkatsukiCloud } from '../ui/AkatsukiCloud';
 import { Footer } from './Footer';
 import { PageContentBlock } from '../ui/PageContentBlock';
 import { Navbar } from './Navbar';
+import { PlatformAppearance } from '../PlatformManagement';
 import { RequestIndicator } from '../ui/LoadingIndicator';
 
 export function PageLayout({ children }: { children: React.ReactNode }) {
@@ -36,6 +37,7 @@ export function PageLayout({ children }: { children: React.ReactNode }) {
       `}</style>
       <MouseEffects />
       <Navbar />
+      <PlatformAppearance />
       <main style={{ flex: 1, position: 'relative', zIndex: 1 }}>
         {isAdmin && (
           <div className="dl-container" style={{ paddingTop: '20px' }}>
