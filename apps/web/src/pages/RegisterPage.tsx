@@ -5,6 +5,7 @@ import { registerSchema } from '@strawlabs/shared';
 import { Button, LinkButton } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
 import { Input } from '../components/ui/Input';
+import { PasswordInput } from '../components/ui/PasswordInput';
 import { StatusBanner } from '../components/ui/StatusBanner';
 import { ApiClientError, apiFetch } from '../lib/api';
 
@@ -138,9 +139,9 @@ export function RegisterPage() {
                   required
                 />
               )}
-              <Input
-                label="PASSWORD (MIN 12 CHARS)"
-                type="password"
+              <PasswordInput
+                label="PASSWORD"
+                showStrength
                 autoComplete="new-password"
                 value={form.password}
                 onChange={(e) => setForm({ ...form, password: e.target.value })}
