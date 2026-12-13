@@ -61,6 +61,20 @@ test('detail never returns empty hints for an unavailable challenge',async()=>aw
 const regData={username:'new_user',displayName:'New User',email:'New@example.invalid',password:'test-password-only',country:'pk',role:'ADMIN',email_confirm:false};
 const reg=(overrides={},headers={})=>request('/api/v1/auth/register',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json','CF-Connecting-IP':'192.0.2.1',...headers},body:JSON.stringify({...regData,...overrides})});
 test('registration validates input and origin before upstream',async()=>await mocked(()=>{throw Error('unexpected network');},async()=>{assert.equal((await worker.fetch(reg({}, {Origin:'https://evil.example'}),env)).status,403);assert.equal((await worker.fetch(reg({password:'short'}),env)).status,400);assert.equal((await worker.fetch(reg({username:'bad user'}),env)).status,400);assert.equal((await worker.fetch(reg({password:'ü'.repeat(40)}),env)).status,400);}));
+// Registration policy is independent of privileged credential management.
+test('participant registration accepts eight lowercase characters without composition rules',async()=>{
+  let id;const password='meadowly';
+  await mocked(async(url,init)=>{const b=JSON.parse(init.body);
+    if(url.endsWith('/registration_prepare')){id=b.p_auth_id;return Response.json({ready:true});}
+    if(url.endsWith('/auth/v1/admin/users')){assert.equal(b.password,password);return Response.json({id,email_confirmed_at:'now'});}
+    assert.ok(url.endsWith('/login_target'));return Response.json({authId:id,email:'new@example.invalid'});
+  },async()=>assert.equal((await worker.fetch(reg({password}),env)).status,201));
+});
+test('registration enforces character minimum and bcrypt byte maximum before upstream',async()=>await mocked(()=>{throw Error('unexpected network');},async()=>{
+  for(const password of ['abcdefg','😀😀😀😀','é'.repeat(37), 'a'.repeat(73)]){
+    const r=await worker.fetch(reg({password}),env);assert.equal(r.status,400);assert.match((await r.json()).error.message,/at least 8 characters/);
+  }
+}));
 test('registration uses server-only admin API and verifies linked account',async()=>{let id,calls=0;await mocked(async(url,init)=>{calls++;const b=JSON.parse(init.body);assert.equal(init.headers.apikey,env.SUPABASE_SECRET_KEY);if(url.endsWith('/registration_prepare')){id=b.p_auth_id;assert.match(id,/^[0-9a-f-]{36}$/);assert.equal(b.p_email,'new@example.invalid');assert.equal(b.p_country,'PK');assert.ok(!init.body.includes(regData.password));assert.ok(!('role' in b));return Response.json({ready:true});}if(url.endsWith('/auth/v1/admin/users')){assert.deepEqual(b,{id,email:'new@example.invalid',password:regData.password,email_confirm:true});return Response.json({id,email_confirmed_at:'now',internal:'private'});}assert.ok(url.endsWith('/login_target'));return Response.json({authId:id,email:'new@example.invalid'});},async()=>{const r=await worker.fetch(reg(),env);assert.equal(r.status,201);assert.deepEqual(await r.json(),{registered:true});});assert.equal(calls,3);});
 test('registration limits and policy errors stop account creation',async()=>{for(const status of [403,409,429]){let calls=0;await mocked(async(url)=>{calls++;assert.ok(url.endsWith('/registration_prepare'));return Response.json({httpStatus:status,error:{code:'DENIED',message:'Denied'}});},async()=>assert.equal((await worker.fetch(reg(),env)).status,status));assert.equal(calls,1);}});
 test('registration refuses an unlinked or mismatched auth identity',async()=>{for(const wrong of [true,false]){let id;await mocked(async(url,init)=>{if(url.endsWith('/registration_prepare')){id=JSON.parse(init.body).p_auth_id;return Response.json({ready:true});}if(url.endsWith('/auth/v1/admin/users'))return Response.json({id:wrong?'different':id,email_confirmed_at:'now'});return Response.json(null);},async()=>assert.equal((await worker.fetch(reg(),env)).status,503));}});

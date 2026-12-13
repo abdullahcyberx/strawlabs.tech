@@ -40,7 +40,9 @@ export const registerSchema = z.object({
   username: z.string().regex(usernameRegex, 'Username must be 3-24 alphanumeric or underscore characters'),
   displayName: z.string().trim().min(2).max(48),
   email: z.string().trim().email().max(254).transform((v) => v.toLowerCase()),
-  password: z.string().min(12, 'Password must be at least 12 characters').max(128),
+  password: z.string()
+    .refine((value) => Array.from(value).length >= 8, 'Password must be at least 8 characters')
+    .refine((value) => new TextEncoder().encode(value).length <= 72, 'Password must be at most 72 UTF-8 bytes'),
   country: z.string().trim().length(2).toUpperCase().optional(),
   registrationCode: z.string().trim().min(1).max(64).optional(),
 });

@@ -100,7 +100,8 @@ async function register(req,env){
   const username=b.username,displayName=typeof b.displayName==='string'?b.displayName.trim():'',email=typeof b.email==='string'?b.email.trim().toLowerCase():'',password=b.password;
   const country=b.country===undefined?null:typeof b.country==='string'?b.country.trim().toUpperCase():'';
   const code=b.registrationCode===undefined?'':typeof b.registrationCode==='string'?b.registrationCode.trim():null;
-  if(typeof username!=='string'||!(/^[a-zA-Z0-9_]{3,24}$/).test(username)||displayName.length<2||displayName.length>48||email.length>254||!(/^[^\s@]+@[^\s@]+\.[^\s@]+$/).test(email)||typeof password!=='string'||password.length<12||new TextEncoder().encode(password).length>72||country!==null&&!(/^[A-Z]{2}$/).test(country)||code===null||code.length>64)fail(400,'VALIDATION_ERROR','Invalid registration details. Password must be 12 characters or more and at most 72 UTF-8 bytes.');
+  if(typeof username!=='string'||!(/^[a-zA-Z0-9_]{3,24}$/).test(username)||displayName.length<2||displayName.length>48||email.length>254||!(/^[^\s@]+@[^\s@]+\.[^\s@]+$/).test(email)||country!==null&&!(/^[A-Z]{2}$/).test(country)||code===null||code.length>64)fail(400,'VALIDATION_ERROR','Invalid registration details. Check your username, display name, email and country.');
+  if(typeof password!=='string'||Array.from(password).length<8||new TextEncoder().encode(password).length>72)fail(400,'VALIDATION_ERROR','Choose a password with at least 8 characters and at most 72 UTF-8 bytes.');
   const ip=req.headers.get('CF-Connecting-IP');if(!ip||ip.length>64)fail(400,'INVALID_CLIENT','Invalid client address');
   const id=crypto.randomUUID();
   const ready=await rpc(env,'registration_prepare',{p_auth_id:id,p_ip:await hash('register:'+ip),p_username:username,p_display:displayName,p_email:email,p_country:country,p_code_hash:await hash(code)});
