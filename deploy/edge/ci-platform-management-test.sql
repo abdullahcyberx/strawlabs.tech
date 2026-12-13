@@ -8,7 +8,10 @@ BEGIN
  IF strawlabs_edge.admin_platform_v10(NULL,NULL,'media-list','','{}')->>'httpStatus' IS DISTINCT FROM '401' THEN RAISE EXCEPTION 'Anonymous media administration'; END IF;
  IF strawlabs_edge.admin_platform_v10(ph,pc,'user-history','ci-race-user-1','{}')->>'httpStatus' IS DISTINCT FROM '403' THEN RAISE EXCEPTION 'Participant history permission'; END IF;
  IF strawlabs_edge.admin_platform_v10(ah,pc,'theme-save','','{"theme":"jade"}')->>'httpStatus' IS DISTINCT FROM '403' THEN RAISE EXCEPTION 'Theme CSRF check'; END IF;
- IF strawlabs_edge.admin_platform_v10(ah,ac,'theme-save','','{"theme":"jade"}')->>'ok' IS DISTINCT FROM 'true' OR strawlabs_edge.platform_appearance()->>'theme' IS DISTINCT FROM 'jade' THEN RAISE EXCEPTION 'Theme save failed'; END IF;
+ r:=strawlabs_edge.admin_platform_v10(ah,ac,'theme-save','','{"theme":"jade"}');
+ IF r->>'ok' IS DISTINCT FROM 'true' THEN RAISE EXCEPTION 'Theme save failed: %',r; END IF;
+ r:=strawlabs_edge.platform_appearance();
+ IF r->>'theme' IS DISTINCT FROM 'jade' THEN RAISE EXCEPTION 'Theme read failed: %',r; END IF;
  IF strawlabs_edge.admin_platform_v10(ah,ac,'user-edit','ci-race-user-1','{"displayName":"CI edited","country":"PK","bio":"CI only","email":"not-allowed@example.invalid"}')->>'httpStatus' IS DISTINCT FROM '400' THEN RAISE EXCEPTION 'Unexpected profile field accepted'; END IF;
  IF strawlabs_edge.admin_platform_v10(ah,ac,'user-edit','ci-race-user-1','{"displayName":"CI edited","country":"PK","bio":"CI only"}')->>'ok' IS DISTINCT FROM 'true' THEN RAISE EXCEPTION 'Profile save failed'; END IF;
  r:=strawlabs_edge.admin_platform_v10(ah,NULL,'user-history','ci-race-user-1','{}');
@@ -23,7 +26,9 @@ BEGIN
  IF strawlabs_edge.admin_platform_v10(ah,ac,'media-create','','{"name":"bad.svg","mime":"image/svg+xml","content":"AAAAAAAAAAAAAAAA"}')->>'httpStatus' IS DISTINCT FROM '400' THEN RAISE EXCEPTION 'Non-raster media accepted'; END IF;
  r:=strawlabs_edge.admin_platform_v10(ah,ac,'media-create','','{"name":"fixture.png","mime":"image/png","content":"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+Xb1sAAAAASUVORK5CYII="}');mid:=r->>'id';IF mid IS NULL THEN RAISE EXCEPTION 'Media upload failed: %',r; END IF;
  IF strawlabs_edge.page_media_read(mid)->>'mime' IS DISTINCT FROM 'image/png' THEN RAISE EXCEPTION 'Media read failed'; END IF;
- IF strawlabs_edge.admin_platform_v10(ah,ac,'media-delete',mid,'{}')->>'ok' IS DISTINCT FROM 'true' OR strawlabs_edge.page_media_read(mid) IS NOT NULL THEN RAISE EXCEPTION 'Media delete failed'; END IF;
+ r:=strawlabs_edge.admin_platform_v10(ah,ac,'media-delete',mid,'{}');
+ IF r->>'ok' IS DISTINCT FROM 'true' THEN RAISE EXCEPTION 'Media delete failed: %',r; END IF;
+ IF strawlabs_edge.page_media_read(mid) IS NOT NULL THEN RAISE EXCEPTION 'Deleted media remains accessible'; END IF;
 END $$;
 RESET ROLE;
 DO $$ BEGIN
